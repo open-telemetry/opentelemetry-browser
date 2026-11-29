@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { TextMapPropagator } from '@opentelemetry/api';
-import { propagation, trace } from '@opentelemetry/api';
+import type { DiagLogger, TextMapPropagator } from '@opentelemetry/api';
+import { DiagLogLevel, diag, propagation, trace } from '@opentelemetry/api';
 import {
   InMemoryLogRecordExporter,
   LoggerProvider,
@@ -15,9 +15,32 @@ import {
   SimpleSpanProcessor,
   TracerProvider,
 } from '@opentelemetry/sdk-trace';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setupTestDiagLogger } from '#utils/test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { InstrumentationBase } from './InstrumentationBase.ts';
+
+const setupTestDiagLogger = () => {
+  const logger = {
+    error: vi.fn(),
+    warn: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+    verbose: vi.fn(),
+  } satisfies DiagLogger;
+  diag.setLogger(logger, {
+    logLevel: DiagLogLevel.ALL,
+    suppressOverrideMessage: true,
+  });
+  onTestFinished(() => diag.disable());
+  return logger;
+};
 
 class Probe extends InstrumentationBase {
   public initCount = 0;
@@ -82,6 +105,10 @@ class WrapProbe extends InstrumentationBase {
     fn: () => T,
   ): T | undefined {
     return this._safeExecute(errorMessage, fn);
+  }
+
+  public exposedToError(value: unknown): Error {
+    return this._toError(value);
   }
 }
 
@@ -347,6 +374,89 @@ describe('InstrumentationBase', () => {
         'test',
         expect.stringContaining('cannot patch'),
         expect.objectContaining({ cause: 'cannot patch' }),
+      );
+    });
+
+    it('_init throws a NotSupportedError DOMException: state failed, logged at debug, no error, later enable does nothing', () => {
+      const probe = new Probe();
+      probe.initError = new DOMException('no such API', 'NotSupportedError');
+
+      probe.enable();
+      probe.enable();
+
+      expect(probe.initCount).toBe(1);
+      expect(probe.onEnableCount).toBe(0);
+      expect(probe.isEnabled()).toBe(false);
+      expect(diagLogger.error).not.toHaveBeenCalled();
+      expect(
+        vi
+          .mocked(diagLogger.debug)
+          .mock.calls.filter(([namespace]) => namespace === 'test'),
+      ).toEqual([
+        [
+          'test',
+          expect.stringMatching(/not supported.*stays off.*no such API/),
+          expect.any(Error),
+        ],
+        ['test', expect.stringMatching(/enable\(\) ignored.*failed earlier/)],
+      ]);
+    });
+
+    it('_init throws a DOMException with another name: logged as an error', () => {
+      const probe = new Probe();
+      probe.initError = new DOMException('blocked', 'SecurityError');
+
+      probe.enable();
+
+      expect(probe.isEnabled()).toBe(false);
+      expect(diagLogger.error).toHaveBeenCalledTimes(1);
+      expect(diagLogger.error).toHaveBeenCalledWith(
+        'test',
+        expect.stringMatching(/init failed.*blocked/),
+        expect.any(Error),
+      );
+      expect(
+        vi
+          .mocked(diagLogger.debug)
+          .mock.calls.filter(([namespace]) => namespace === 'test'),
+      ).toEqual([]);
+    });
+
+    it('_init throws a revoked Proxy: logged as an error, enable() does not throw, later enable does nothing', () => {
+      // `in` throws on a revoked Proxy, so the NotSupportedError check must not
+      // let that escape.
+      const probe = new Probe();
+      const { proxy, revoke } = Proxy.revocable({}, {});
+      revoke();
+      probe.initError = proxy;
+
+      expect(() => probe.enable()).not.toThrow();
+      probe.enable();
+
+      expect(probe.initCount).toBe(1);
+      expect(probe.isEnabled()).toBe(false);
+      expect(diagLogger.error).toHaveBeenCalledTimes(1);
+      expect(diagLogger.error).toHaveBeenCalledWith(
+        'test',
+        expect.stringMatching(/init failed.*could not be described/),
+        expect.any(Error),
+      );
+    });
+
+    it('_init throws an Error named NotSupportedError: logged at debug, no error', () => {
+      const probe = new Probe();
+      const error = new Error('no such API');
+      error.name = 'NotSupportedError';
+      probe.initError = error;
+
+      probe.enable();
+
+      expect(probe.isEnabled()).toBe(false);
+      expect(diagLogger.error).not.toHaveBeenCalled();
+      expect(diagLogger.debug).toHaveBeenCalledWith(
+        'test',
+        expect.stringContaining('no such API'),
+        error,
       );
     });
 
@@ -678,6 +788,18 @@ describe('InstrumentationBase', () => {
           expect.objectContaining({ message: 'oops', cause: 'oops' }),
         ),
       );
+    });
+  });
+
+  describe('_toError', () => {
+    it('returns an Error unchanged and wraps any other value as the cause', () => {
+      const probe = new WrapProbe('test', '1.0.0', {});
+      const error = new Error('boom');
+
+      expect(probe.exposedToError(error)).toBe(error);
+      const wrapped = probe.exposedToError('boom');
+      expect(wrapped).toBeInstanceOf(Error);
+      expect(wrapped.cause).toBe('boom');
     });
   });
 });
