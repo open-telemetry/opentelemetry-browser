@@ -60,14 +60,8 @@ export function defaultSanitizeUrl(url: string): string {
   }
 }
 
-// Only these invoker types report a script URL. Other types report names such
-// as BUTTON#checkout.onclick.
-const URL_VALUED_INVOKER_TYPES: ReadonlySet<string> = new Set([
-  'classic-script',
-  'module-script',
-]);
-
-/** Sanitizes the URL fields of a script timing entry. */
+// Only classic-script and module-script invokers report a script URL.
+// Other types report names like BUTTON#checkout.onclick or IMG[src="..."].onload.
 export function sanitizeScriptUrls(
   script: {
     invoker: string;
@@ -77,16 +71,19 @@ export function sanitizeScriptUrls(
   sanitizeUrl?: (url: string) => string,
 ): { invoker: string; sourceURL: string } {
   const { invoker, invokerType, sourceURL } = script;
+  if (!sanitizeUrl) {
+    return { invoker, sourceURL };
+  }
   return {
     invoker:
-      sanitizeUrl &&
-      typeof invoker === 'string' &&
-      URL_VALUED_INVOKER_TYPES.has(invokerType)
-        ? sanitizeUrl(invoker)
+      typeof invoker === 'string'
+        ? invokerType === 'classic-script' || invokerType === 'module-script'
+          ? sanitizeUrl(invoker)
+          : invoker.replace(/\[src=("[^"]*"|'[^']*'|[^\]]*)\]/gi, '')
         : invoker,
     // The browser reports an empty string when it cannot resolve the source URL.
     sourceURL:
-      sanitizeUrl && typeof sourceURL === 'string' && sourceURL
+      typeof sourceURL === 'string' && sourceURL
         ? sanitizeUrl(sourceURL)
         : sourceURL,
   };

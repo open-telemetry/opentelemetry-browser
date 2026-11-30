@@ -250,6 +250,30 @@ describe('WebVitalsInstrumentation INP attribution', () => {
     },
   );
 
+  it('strips src attributes from element handler invokers in attributes and body', () => {
+    instrumentation = new WebVitalsInstrumentation({
+      includeAttribution: true,
+      includeRawAttribution: true,
+    });
+    enableForTest(instrumentation);
+    const longestScript = createLongestScript(
+      'IMG[src="/avatar?token=secret"].onload',
+      'event-listener',
+    );
+    const metric = createINPMetric({
+      longestScript,
+      longAnimationFrameEntries: [createFrame(90, 60, [longestScript.entry])],
+    });
+    reportINP(metric);
+
+    const log = getLog();
+    expect(
+      log.attributes[ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INVOKER],
+    ).toBe('IMG.onload');
+    expect(log.body).not.toContain('token=secret');
+    expect(log.body).toContain('"invoker":"IMG.onload"');
+  });
+
   it('uses the configured sanitizer for script URLs and leaves selector invokers unchanged', () => {
     instrumentation = new WebVitalsInstrumentation({
       includeAttribution: true,
