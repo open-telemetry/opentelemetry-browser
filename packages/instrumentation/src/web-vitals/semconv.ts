@@ -50,80 +50,79 @@ export const ATTR_WEB_VITAL_NAVIGATION_TYPE =
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TARGET =
-  'browser.web_vital.attribution.interaction_target';
+export const ATTR_WEB_VITAL_INP_INTERACTION_TARGET =
+  'browser.web_vital.inp.interaction_target';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TYPE =
-  'browser.web_vital.attribution.interaction_type';
+export const ATTR_WEB_VITAL_INP_INTERACTION_TYPE =
+  'browser.web_vital.inp.interaction_type';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_INPUT_DELAY =
-  'browser.web_vital.attribution.input_delay';
+export const ATTR_WEB_VITAL_INP_INPUT_DELAY =
+  'browser.web_vital.inp.input_delay';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_PROCESSING_DURATION =
-  'browser.web_vital.attribution.processing_duration';
+export const ATTR_WEB_VITAL_INP_PROCESSING_DURATION =
+  'browser.web_vital.inp.processing_duration';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_PRESENTATION_DELAY =
-  'browser.web_vital.attribution.presentation_delay';
+export const ATTR_WEB_VITAL_INP_PRESENTATION_DELAY =
+  'browser.web_vital.inp.presentation_delay';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_NEXT_PAINT_TIME =
-  'browser.web_vital.attribution.next_paint_time';
+export const ATTR_WEB_VITAL_INP_NEXT_PAINT_TIME =
+  'browser.web_vital.inp.next_paint_time';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_LOAD_STATE =
-  'browser.web_vital.attribution.load_state';
+export const ATTR_WEB_VITAL_INP_LOAD_STATE = 'browser.web_vital.inp.load_state';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INVOKER =
-  'browser.web_vital.attribution.longest_script.invoker';
+export const ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INVOKER =
+  'browser.web_vital.inp.longest_script.invoker';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_URL =
-  'browser.web_vital.attribution.longest_script.source_url';
+export const ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_URL =
+  'browser.web_vital.inp.longest_script.source_url';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME =
-  'browser.web_vital.attribution.longest_script.source_function_name';
+export const ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME =
+  'browser.web_vital.inp.longest_script.source_function_name';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_DURATION =
-  'browser.web_vital.attribution.longest_script.duration';
+export const ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_DURATION =
+  'browser.web_vital.inp.longest_script.duration';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SUBPART =
-  'browser.web_vital.attribution.longest_script.subpart';
+export const ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SUBPART =
+  'browser.web_vital.inp.longest_script.subpart';
 
 /**
  * @experimental This attribute is experimental and is subject to change pending semantic convention agreement.
  */
-export const ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INTERSECTING_DURATION =
-  'browser.web_vital.attribution.longest_script.intersecting_duration';
+export const ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INTERSECTING_DURATION =
+  'browser.web_vital.inp.longest_script.intersecting_duration';
 /**
  * @experimental This attribute is experimental and is subject to breaking changes in minor releases of `@opentelemetry/semantic-conventions`.
  */

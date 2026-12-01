@@ -421,29 +421,29 @@ JSON body for all web-vital events. Both default to `false`. Enable either
 option on its own, or both to include attributes and the raw body. Other
 web-vital events do not receive these INP attributes.
 
-The `browser.web_vital.attribution.*` names are experimental implementation
-proposals for
+The `browser.web_vital.inp.*` names are experimental implementation proposals
+for
 [INP attribution](https://github.com/open-telemetry/opentelemetry-browser/issues/471),
 pending semantic convention agreement.
 [Client-side semantic conventions #14](https://github.com/open-telemetry/semantic-conventions-client-side/pull/14)
 excludes web-vitals and does not define these names. They may change in a minor
 release.
 
-| Attribute                                                            | Description                                                                                                                                                                         |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browser.web_vital.attribution.interaction_target`                   | The interaction target selector reported by `web-vitals`. Can be empty if the element was removed.                                                                                  |
-| `browser.web_vital.attribution.interaction_type`                     | `pointer` or `keyboard`.                                                                                                                                                            |
-| `browser.web_vital.attribution.input_delay`                          | Delay before interaction event processing begins, in milliseconds.                                                                                                                  |
-| `browser.web_vital.attribution.processing_duration`                  | Interaction event processing duration, in milliseconds.                                                                                                                             |
-| `browser.web_vital.attribution.presentation_delay`                   | Delay from the end of event processing to the next paint, in milliseconds.                                                                                                          |
-| `browser.web_vital.attribution.next_paint_time`                      | Estimated next paint time in milliseconds relative to the page's performance time origin. This is not a Unix timestamp.                                                             |
-| `browser.web_vital.attribution.load_state`                           | Document loading state at the interaction, as reported by `web-vitals`.                                                                                                             |
-| `browser.web_vital.attribution.longest_script.invoker`               | Invoker of the longest script intersecting the INP interaction.                                                                                                                     |
-| `browser.web_vital.attribution.longest_script.source_url`            | Source URL of that script.                                                                                                                                                          |
-| `browser.web_vital.attribution.longest_script.source_function_name`  | Source function name of that script.                                                                                                                                                |
-| `browser.web_vital.attribution.longest_script.duration`              | Full script entry duration in milliseconds.                                                                                                                                         |
-| `browser.web_vital.attribution.longest_script.subpart`               | The INP subpart assigned by `web-vitals`: `input-delay`, `processing-duration`, or `presentation-delay`. A script that starts before the interaction can be assigned `input-delay`. |
-| `browser.web_vital.attribution.longest_script.intersecting_duration` | Duration attributed to the script within the INP interaction, in milliseconds.                                                                                                      |
+| Attribute                                                    | Description                                                                                                                                                                         |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browser.web_vital.inp.interaction_target`                   | The interaction target selector reported by `web-vitals`. Can be empty if the element was removed.                                                                                  |
+| `browser.web_vital.inp.interaction_type`                     | `pointer` or `keyboard`.                                                                                                                                                            |
+| `browser.web_vital.inp.input_delay`                          | Delay before interaction event processing begins, in milliseconds.                                                                                                                  |
+| `browser.web_vital.inp.processing_duration`                  | Interaction event processing duration, in milliseconds.                                                                                                                             |
+| `browser.web_vital.inp.presentation_delay`                   | Delay from the end of event processing to the next paint, in milliseconds.                                                                                                          |
+| `browser.web_vital.inp.next_paint_time`                      | Estimated next paint time in milliseconds relative to the page's performance time origin. This is not a Unix timestamp.                                                             |
+| `browser.web_vital.inp.load_state`                           | Document loading state at the interaction, as reported by `web-vitals`.                                                                                                             |
+| `browser.web_vital.inp.longest_script.invoker`               | Invoker of the longest script intersecting the INP interaction.                                                                                                                     |
+| `browser.web_vital.inp.longest_script.source_url`            | Source URL of that script.                                                                                                                                                          |
+| `browser.web_vital.inp.longest_script.source_function_name`  | Source function name of that script.                                                                                                                                                |
+| `browser.web_vital.inp.longest_script.duration`              | Full script entry duration in milliseconds.                                                                                                                                         |
+| `browser.web_vital.inp.longest_script.subpart`               | The INP subpart assigned by `web-vitals`: `input-delay`, `processing-duration`, or `presentation-delay`. A script that starts before the interaction can be assigned `input-delay`. |
+| `browser.web_vital.inp.longest_script.intersecting_duration` | Duration attributed to the script within the INP interaction, in milliseconds.                                                                                                      |
 
 The `longest_script.*` attributes are only set when `web-vitals` reports a
 longest script, which needs the Long Animation Frames API.

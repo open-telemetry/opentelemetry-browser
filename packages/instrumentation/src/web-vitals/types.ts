@@ -11,9 +11,9 @@ import type { LogRecord } from '@opentelemetry/api';
 export interface WebVitalsInstrumentationConfig {
   /**
    * @experimental
-   * When true, adds selected INP attribution fields as experimental log
-   * record attributes. Enable `includeRawAttribution` separately to add
-   * the raw attribution body.
+   * When true, adds selected INP attribution fields as experimental
+   * `browser.web_vital.inp.*` log record attributes. Enable
+   * `includeRawAttribution` separately to add the raw attribution body.
    * Defaults to `false`.
    *
    * Script URL attributes use `sanitizeUrl` or `defaultSanitizeUrl`.

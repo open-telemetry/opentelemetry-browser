@@ -15,21 +15,21 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals/attribution';
 import { defaultSanitizeUrl, sanitizeScriptUrls } from '#utils';
 import { version } from '../../package.json' with { type: 'json' };
 import {
-  ATTR_WEB_VITAL_ATTRIBUTION_INPUT_DELAY,
-  ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TARGET,
-  ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TYPE,
-  ATTR_WEB_VITAL_ATTRIBUTION_LOAD_STATE,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_DURATION,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INTERSECTING_DURATION,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INVOKER,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_URL,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SUBPART,
-  ATTR_WEB_VITAL_ATTRIBUTION_NEXT_PAINT_TIME,
-  ATTR_WEB_VITAL_ATTRIBUTION_PRESENTATION_DELAY,
-  ATTR_WEB_VITAL_ATTRIBUTION_PROCESSING_DURATION,
   ATTR_WEB_VITAL_DELTA,
   ATTR_WEB_VITAL_ID,
+  ATTR_WEB_VITAL_INP_INPUT_DELAY,
+  ATTR_WEB_VITAL_INP_INTERACTION_TARGET,
+  ATTR_WEB_VITAL_INP_INTERACTION_TYPE,
+  ATTR_WEB_VITAL_INP_LOAD_STATE,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_DURATION,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INTERSECTING_DURATION,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INVOKER,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_URL,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SUBPART,
+  ATTR_WEB_VITAL_INP_NEXT_PAINT_TIME,
+  ATTR_WEB_VITAL_INP_PRESENTATION_DELAY,
+  ATTR_WEB_VITAL_INP_PROCESSING_DURATION,
   ATTR_WEB_VITAL_NAME,
   ATTR_WEB_VITAL_NAVIGATION_ID,
   ATTR_WEB_VITAL_NAVIGATION_TYPE,
@@ -129,24 +129,22 @@ export class WebVitalsInstrumentation extends InstrumentationBase<WebVitalsInstr
     attribution: INPMetricWithAttribution['attribution'],
   ): Attributes {
     const attributes: Attributes = {
-      [ATTR_WEB_VITAL_ATTRIBUTION_INPUT_DELAY]: attribution.inputDelay,
-      [ATTR_WEB_VITAL_ATTRIBUTION_PROCESSING_DURATION]:
-        attribution.processingDuration,
-      [ATTR_WEB_VITAL_ATTRIBUTION_PRESENTATION_DELAY]:
-        attribution.presentationDelay,
-      [ATTR_WEB_VITAL_ATTRIBUTION_LOAD_STATE]: attribution.loadState,
+      [ATTR_WEB_VITAL_INP_INPUT_DELAY]: attribution.inputDelay,
+      [ATTR_WEB_VITAL_INP_PROCESSING_DURATION]: attribution.processingDuration,
+      [ATTR_WEB_VITAL_INP_PRESENTATION_DELAY]: attribution.presentationDelay,
+      [ATTR_WEB_VITAL_INP_LOAD_STATE]: attribution.loadState,
     };
 
     if (attribution.interactionTarget !== undefined) {
-      attributes[ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TARGET] =
+      attributes[ATTR_WEB_VITAL_INP_INTERACTION_TARGET] =
         attribution.interactionTarget;
     }
     if (attribution.interactionType !== undefined) {
-      attributes[ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TYPE] =
+      attributes[ATTR_WEB_VITAL_INP_INTERACTION_TYPE] =
         attribution.interactionType;
     }
     if (attribution.nextPaintTime !== undefined) {
-      attributes[ATTR_WEB_VITAL_ATTRIBUTION_NEXT_PAINT_TIME] =
+      attributes[ATTR_WEB_VITAL_INP_NEXT_PAINT_TIME] =
         attribution.nextPaintTime;
     }
 
@@ -158,15 +156,14 @@ export class WebVitalsInstrumentation extends InstrumentationBase<WebVitalsInstr
         this._config.sanitizeUrl ?? defaultSanitizeUrl,
       );
       Object.assign(attributes, {
-        [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INVOKER]: invoker,
-        [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_URL]: sourceURL,
-        [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME]:
+        [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INVOKER]: invoker,
+        [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_URL]: sourceURL,
+        [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME]:
           longestScript.entry.sourceFunctionName,
-        [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_DURATION]:
+        [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_DURATION]:
           longestScript.entry.duration,
-        [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SUBPART]:
-          longestScript.subpart,
-        [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INTERSECTING_DURATION]:
+        [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SUBPART]: longestScript.subpart,
+        [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INTERSECTING_DURATION]:
           longestScript.intersectingDuration,
       });
     }

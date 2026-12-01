@@ -22,21 +22,21 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals/attribution';
 import { enableForTest, setupTestLogExporter } from '#utils/test';
 import { WebVitalsInstrumentation } from './instrumentation.ts';
 import {
-  ATTR_WEB_VITAL_ATTRIBUTION_INPUT_DELAY,
-  ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TARGET,
-  ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TYPE,
-  ATTR_WEB_VITAL_ATTRIBUTION_LOAD_STATE,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_DURATION,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INTERSECTING_DURATION,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INVOKER,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_URL,
-  ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SUBPART,
-  ATTR_WEB_VITAL_ATTRIBUTION_NEXT_PAINT_TIME,
-  ATTR_WEB_VITAL_ATTRIBUTION_PRESENTATION_DELAY,
-  ATTR_WEB_VITAL_ATTRIBUTION_PROCESSING_DURATION,
   ATTR_WEB_VITAL_DELTA,
   ATTR_WEB_VITAL_ID,
+  ATTR_WEB_VITAL_INP_INPUT_DELAY,
+  ATTR_WEB_VITAL_INP_INTERACTION_TARGET,
+  ATTR_WEB_VITAL_INP_INTERACTION_TYPE,
+  ATTR_WEB_VITAL_INP_LOAD_STATE,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_DURATION,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INTERSECTING_DURATION,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INVOKER,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_URL,
+  ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SUBPART,
+  ATTR_WEB_VITAL_INP_NEXT_PAINT_TIME,
+  ATTR_WEB_VITAL_INP_PRESENTATION_DELAY,
+  ATTR_WEB_VITAL_INP_PROCESSING_DURATION,
   ATTR_WEB_VITAL_NAME,
   ATTR_WEB_VITAL_NAVIGATION_ID,
   ATTR_WEB_VITAL_NAVIGATION_TYPE,
@@ -178,7 +178,7 @@ describe('WebVitalsInstrumentation INP attribution', () => {
   const getAttributionAttributes = (attributes: LogRecord['attributes']) =>
     Object.fromEntries(
       Object.entries(attributes ?? {}).filter(([name]) =>
-        name.startsWith('browser.web_vital.attribution.'),
+        name.startsWith('browser.web_vital.inp.'),
       ),
     );
 
@@ -211,22 +211,20 @@ describe('WebVitalsInstrumentation INP attribution', () => {
 
     const log = getLog();
     expect(getAttributionAttributes(log.attributes)).toEqual({
-      [ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TARGET]: '#checkout',
-      [ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TYPE]: 'pointer',
-      [ATTR_WEB_VITAL_ATTRIBUTION_INPUT_DELAY]: 10,
-      [ATTR_WEB_VITAL_ATTRIBUTION_PROCESSING_DURATION]: 50,
-      [ATTR_WEB_VITAL_ATTRIBUTION_PRESENTATION_DELAY]: 20,
-      [ATTR_WEB_VITAL_ATTRIBUTION_NEXT_PAINT_TIME]: 180,
-      [ATTR_WEB_VITAL_ATTRIBUTION_LOAD_STATE]: 'complete',
-      [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INVOKER]:
-        'BUTTON#checkout.onclick',
-      [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_URL]:
+      [ATTR_WEB_VITAL_INP_INTERACTION_TARGET]: '#checkout',
+      [ATTR_WEB_VITAL_INP_INTERACTION_TYPE]: 'pointer',
+      [ATTR_WEB_VITAL_INP_INPUT_DELAY]: 10,
+      [ATTR_WEB_VITAL_INP_PROCESSING_DURATION]: 50,
+      [ATTR_WEB_VITAL_INP_PRESENTATION_DELAY]: 20,
+      [ATTR_WEB_VITAL_INP_NEXT_PAINT_TIME]: 180,
+      [ATTR_WEB_VITAL_INP_LOAD_STATE]: 'complete',
+      [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INVOKER]: 'BUTTON#checkout.onclick',
+      [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_URL]:
         'https://example.com/checkout.js?token=REDACTED',
-      [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME]:
-        'submitOrder',
-      [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_DURATION]: 55,
-      [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SUBPART]: 'input-delay',
-      [ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INTERSECTING_DURATION]: 50,
+      [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_FUNCTION_NAME]: 'submitOrder',
+      [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_DURATION]: 55,
+      [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SUBPART]: 'input-delay',
+      [ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INTERSECTING_DURATION]: 50,
     });
     expect(log.body).toBeUndefined();
   });
@@ -245,7 +243,7 @@ describe('WebVitalsInstrumentation INP attribution', () => {
       reportINP(createINPMetric({ longestScript }));
 
       expect(
-        getLog().attributes[ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INVOKER],
+        getLog().attributes[ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INVOKER],
       ).toBe('https://example.com/checkout?token=REDACTED');
     },
   );
@@ -267,9 +265,9 @@ describe('WebVitalsInstrumentation INP attribution', () => {
     reportINP(metric);
 
     const log = getLog();
-    expect(
-      log.attributes[ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INVOKER],
-    ).toBe('IMG.onload');
+    expect(log.attributes[ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INVOKER]).toBe(
+      'IMG.onload',
+    );
     expect(log.body).not.toContain('token=secret');
     expect(log.body).toContain('"invoker":"IMG.onload"');
   });
@@ -295,12 +293,12 @@ describe('WebVitalsInstrumentation INP attribution', () => {
     reportINP(metric);
 
     const log = getLog();
-    expect(
-      log.attributes[ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_URL],
-    ).toBe('/checkout.js');
-    expect(
-      log.attributes[ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_INVOKER],
-    ).toBe('BUTTON#checkout.onclick');
+    expect(log.attributes[ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_URL]).toBe(
+      '/checkout.js',
+    );
+    expect(log.attributes[ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_INVOKER]).toBe(
+      'BUTTON#checkout.onclick',
+    );
     expect(log.body).toBe(
       JSON.stringify(metric.attribution)
         .replaceAll(
@@ -380,7 +378,7 @@ describe('WebVitalsInstrumentation INP attribution', () => {
     if (config.includeRawAttribution) {
       expect(JSON.parse(log.body as string).interactionTime).toBe(100);
       expect(log.attributes).not.toHaveProperty(
-        'browser.web_vital.attribution.interaction_time',
+        'browser.web_vital.inp.interaction_time',
       );
     }
   });
@@ -402,13 +400,13 @@ describe('WebVitalsInstrumentation INP attribution', () => {
     );
 
     expect(getAttributionAttributes(getLog().attributes)).toEqual({
-      [ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TARGET]: '',
-      [ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TYPE]: 'keyboard',
-      [ATTR_WEB_VITAL_ATTRIBUTION_INPUT_DELAY]: 0,
-      [ATTR_WEB_VITAL_ATTRIBUTION_PROCESSING_DURATION]: 0,
-      [ATTR_WEB_VITAL_ATTRIBUTION_PRESENTATION_DELAY]: 0,
-      [ATTR_WEB_VITAL_ATTRIBUTION_NEXT_PAINT_TIME]: 0,
-      [ATTR_WEB_VITAL_ATTRIBUTION_LOAD_STATE]: 'complete',
+      [ATTR_WEB_VITAL_INP_INTERACTION_TARGET]: '',
+      [ATTR_WEB_VITAL_INP_INTERACTION_TYPE]: 'keyboard',
+      [ATTR_WEB_VITAL_INP_INPUT_DELAY]: 0,
+      [ATTR_WEB_VITAL_INP_PROCESSING_DURATION]: 0,
+      [ATTR_WEB_VITAL_INP_PRESENTATION_DELAY]: 0,
+      [ATTR_WEB_VITAL_INP_NEXT_PAINT_TIME]: 0,
+      [ATTR_WEB_VITAL_INP_LOAD_STATE]: 'complete',
     });
   });
 
@@ -430,10 +428,10 @@ describe('WebVitalsInstrumentation INP attribution', () => {
     );
 
     expect(getAttributionAttributes(getLog().attributes)).toEqual({
-      [ATTR_WEB_VITAL_ATTRIBUTION_INPUT_DELAY]: 0,
-      [ATTR_WEB_VITAL_ATTRIBUTION_PROCESSING_DURATION]: 0,
-      [ATTR_WEB_VITAL_ATTRIBUTION_PRESENTATION_DELAY]: 80,
-      [ATTR_WEB_VITAL_ATTRIBUTION_LOAD_STATE]: 'complete',
+      [ATTR_WEB_VITAL_INP_INPUT_DELAY]: 0,
+      [ATTR_WEB_VITAL_INP_PROCESSING_DURATION]: 0,
+      [ATTR_WEB_VITAL_INP_PRESENTATION_DELAY]: 80,
+      [ATTR_WEB_VITAL_INP_LOAD_STATE]: 'complete',
     });
   });
 
@@ -478,11 +476,9 @@ describe('WebVitalsInstrumentation INP attribution', () => {
       attributesAtHook = { ...logRecord.attributes };
       bodyAtHook = logRecord.body;
       if (logRecord.attributes) {
+        delete logRecord.attributes[ATTR_WEB_VITAL_INP_INTERACTION_TARGET];
         delete logRecord.attributes[
-          ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TARGET
-        ];
-        delete logRecord.attributes[
-          ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_URL
+          ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_URL
         ];
       }
       logRecord.body = 'redacted';
@@ -497,19 +493,17 @@ describe('WebVitalsInstrumentation INP attribution', () => {
 
     const log = getLog();
     expect(hook).toHaveBeenCalledOnce();
-    expect(
-      attributesAtHook?.[ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TARGET],
-    ).toBe('#checkout');
+    expect(attributesAtHook?.[ATTR_WEB_VITAL_INP_INTERACTION_TARGET]).toBe(
+      '#checkout',
+    );
     expect(bodyAtHook).toBeDefined();
     expect(log.attributes).not.toHaveProperty(
-      ATTR_WEB_VITAL_ATTRIBUTION_INTERACTION_TARGET,
+      ATTR_WEB_VITAL_INP_INTERACTION_TARGET,
     );
     expect(log.attributes).not.toHaveProperty(
-      ATTR_WEB_VITAL_ATTRIBUTION_LONGEST_SCRIPT_SOURCE_URL,
+      ATTR_WEB_VITAL_INP_LONGEST_SCRIPT_SOURCE_URL,
     );
-    expect(log.attributes[ATTR_WEB_VITAL_ATTRIBUTION_PROCESSING_DURATION]).toBe(
-      50,
-    );
+    expect(log.attributes[ATTR_WEB_VITAL_INP_PROCESSING_DURATION]).toBe(50);
     expect(log.body).toBe('redacted');
   });
 });
