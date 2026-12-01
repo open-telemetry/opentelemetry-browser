@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { Attributes } from '@opentelemetry/api';
-import type { AnyValueMap, LogRecord } from '@opentelemetry/api-logs';
-import { SeverityNumber } from '@opentelemetry/api-logs';
+import type { Attributes, LogRecord } from '@opentelemetry/api';
+import { SeverityNumber } from '@opentelemetry/api';
+import { InstrumentationBase } from '@opentelemetry/browser-api';
 import {
   ATTR_CODE_COLUMN_NUMBER,
   ATTR_CODE_FILE_PATH,
@@ -14,11 +14,11 @@ import {
   ATTR_EXCEPTION_STACKTRACE,
   ATTR_EXCEPTION_TYPE,
 } from '@opentelemetry/semantic-conventions';
-import { InstrumentationBase } from '#instrumentation-base';
 import { version } from '../../package.json' with { type: 'json' };
 import type { ErrorsInstrumentationConfig } from './types.ts';
 
 const EXCEPTION_EVENT_NAME = 'exception';
+const UNKNOWN_ERROR_MESSAGE = 'Unknown error';
 
 export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumentationConfig> {
   private _onErrorHandler:
@@ -45,9 +45,8 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
 
   private _onError(event: ErrorEvent | PromiseRejectionEvent): void {
     const isRejection = 'reason' in event;
-    let error: Error | string | null | undefined = isRejection
-      ? event.reason
-      : event.error;
+    const originalError: unknown = isRejection ? event.reason : event.error;
+    let error = originalError;
 
     // Cross-origin scripts deliver an ErrorEvent with `event.error` null but
     // a populated `event.message` (the canonical "Script error." sanitized
@@ -87,14 +86,18 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
     // can carry a value whose `stack` getter throws) and emit (a broken
     // LogRecordProcessor) can throw, so contain the whole path.
     this._safeExecute('failed to record exception', () => {
-      let errorAttributes: AnyValueMap;
-      if (typeof capturedError === 'string') {
-        errorAttributes = { [ATTR_EXCEPTION_MESSAGE]: capturedError };
+      const normalizedError = this._normalizeError(
+        capturedError,
+        isRejection ? undefined : event.message,
+      );
+      let errorAttributes: Attributes;
+      if (typeof normalizedError === 'string') {
+        errorAttributes = { [ATTR_EXCEPTION_MESSAGE]: normalizedError };
       } else {
         errorAttributes = {
-          [ATTR_EXCEPTION_TYPE]: capturedError.name,
-          [ATTR_EXCEPTION_MESSAGE]: capturedError.message,
-          [ATTR_EXCEPTION_STACKTRACE]: capturedError.stack,
+          [ATTR_EXCEPTION_TYPE]: normalizedError.name,
+          [ATTR_EXCEPTION_MESSAGE]: normalizedError.message,
+          [ATTR_EXCEPTION_STACKTRACE]: normalizedError.stack,
         };
       }
 
@@ -112,7 +115,10 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
         }
       }
 
-      const customAttributes = this._applyCustomAttributes(capturedError);
+      const customAttributes = this._applyCustomAttributes(
+        normalizedError,
+        originalError,
+      );
 
       const logRecord: LogRecord = {
         eventName: EXCEPTION_EVENT_NAME,
@@ -124,14 +130,40 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
     });
   }
 
-  private _applyCustomAttributes(error: Error | string): Attributes {
+  private _normalizeError(
+    error: unknown,
+    eventMessage?: string,
+  ): Error | string {
+    try {
+      if (typeof error === 'object' && error !== null) {
+        const candidate = error as Partial<Error>;
+        // Keep Error-like values, including errors from another realm.
+        if (typeof candidate.message === 'string') {
+          return candidate as Error;
+        }
+      }
+      return String(error);
+    } catch {
+      try {
+        return Object.prototype.toString.call(error);
+      } catch {
+        // A Symbol.toStringTag getter or revoked Proxy can also throw.
+      }
+      return eventMessage || UNKNOWN_ERROR_MESSAGE;
+    }
+  }
+
+  private _applyCustomAttributes(
+    error: Error | string,
+    originalError: unknown,
+  ): Attributes {
     const hook = this._config.applyCustomAttributes;
     if (!hook) {
       return {};
     }
     return (
       this._safeExecute('applyCustomAttributes hook failed', () =>
-        hook(error),
+        hook(error, originalError),
       ) ?? {}
     );
   }
