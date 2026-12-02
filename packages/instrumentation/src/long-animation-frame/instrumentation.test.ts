@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { Logger } from '@opentelemetry/api';
 import { hrTimeToMilliseconds } from '@opentelemetry/core';
 import type { InMemoryLogRecordExporter } from '@opentelemetry/sdk-logs';
 import {
@@ -14,7 +15,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { setupTestLogExporter } from '#utils/test';
+import { setupTestDiagLogger, setupTestLogExporter } from '#utils/test';
 import { LongAnimationFrameInstrumentation } from './instrumentation.ts';
 import {
   ATTR_LONG_ANIMATION_FRAME_BLOCKING_DURATION,
@@ -330,12 +331,21 @@ describe('LongAnimationFrameInstrumentation', () => {
 
   it('uses the entry start time as the log timestamp', () => {
     instrumentation = createInstrumentation();
+    const emitSpy = vi.spyOn(
+      (instrumentation as unknown as { logger: Logger }).logger,
+      'emit',
+    );
     const entry = createLongAnimationFrameEntry({ startTime: 456 });
 
     observerCallback(createEntryList([entry]), {
       disconnect,
     } as unknown as PerformanceObserver);
 
+    // Passed as the raw performance.now()-based value, so the logs SDK
+    // converts it to epoch time with its own time origin handling.
+    expect(emitSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ timestamp: 456 }),
+    );
     const [record] = inMemoryExporter.getFinishedLogRecords();
     expect(record).toBeDefined();
     if (!record) {
@@ -377,19 +387,21 @@ describe('LongAnimationFrameInstrumentation', () => {
     );
   });
 
-  it('stays disabled and reports the unsupported entry type', () => {
+  it('stays disabled and reports the unsupported entry type at debug level', () => {
     Object.defineProperty(PerformanceObserverMock, 'supportedEntryTypes', {
       configurable: true,
       value: ['resource'],
     });
+    const { debug, error } = setupTestDiagLogger();
     instrumentation = new LongAnimationFrameInstrumentation();
-    const diagError = spyOnDiagError(instrumentation);
 
     instrumentation.enable();
 
     expect(instrumentation.isEnabled()).toBe(false);
     expect(PerformanceObserverMock).not.toHaveBeenCalled();
-    expect(diagError).toHaveBeenCalledWith(
+    expect(error).not.toHaveBeenCalled();
+    expect(debug).toHaveBeenCalledWith(
+      expect.any(String),
       expect.stringContaining(
         'does not support the "long-animation-frame" entry type',
       ),
