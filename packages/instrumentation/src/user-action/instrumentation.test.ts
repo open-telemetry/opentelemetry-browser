@@ -3,9 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { Logger } from '@opentelemetry/api-logs';
-import { SeverityNumber } from '@opentelemetry/api-logs';
-import type { InMemoryLogRecordExporter } from '@opentelemetry/sdk-logs';
+import type { Logger } from '@opentelemetry/api';
+import { SeverityNumber } from '@opentelemetry/api';
+import type {
+  LogRecordProcessor,
+  ReadWriteLogRecord,
+} from '@opentelemetry/sdk-logs';
+import {
+  InMemoryLogRecordExporter,
+  LoggerProvider,
+  SimpleLogRecordProcessor,
+} from '@opentelemetry/sdk-logs';
 import {
   afterEach,
   beforeAll,
@@ -47,7 +55,7 @@ describe('UserActionInstrumentation', () => {
   };
 
   const dispatchMouseDownEvent = (
-    element: HTMLElement,
+    element: Element,
     button: number,
     type: 'click' | 'auxclick' | 'contextmenu' = 'click',
   ) => {
@@ -134,7 +142,33 @@ describe('UserActionInstrumentation', () => {
     expect(logs.length).toBe(0);
   });
 
-  it('should not emit a log when the event target is not an HTMLElement', () => {
+  it.each(['svg', 'path'])(
+    'should capture clicks on an SVG %s inside a button',
+    (tag) => {
+      const button = document.createElement('button');
+      button.id = 'icon-button';
+      button.setAttribute('data-otel-action', 'save');
+      button.innerHTML = '<svg><path /></svg>';
+      document.body.appendChild(button);
+      const target = button.querySelector(tag) as Element;
+      target.setAttribute('data-otel-icon', 'save');
+
+      dispatchMouseDownEvent(target, 0);
+
+      const logs = inMemoryExporter.getFinishedLogRecords();
+      expect(logs).toHaveLength(1);
+      expect(logs[0]?.eventName).toBe('browser.user_action.click');
+      expect(logs[0]?.attributes['browser.tag_name']).toBe(tag);
+      expect(logs[0]?.attributes['browser.css_selector']).toBe(
+        tag === 'svg' ? '#icon-button > svg' : '#icon-button > svg > path',
+      );
+      expect(logs[0]?.attributes['browser.element.attributes']).toEqual({
+        icon: 'save',
+      });
+    },
+  );
+
+  it('should not emit a log when the event target is not an Element', () => {
     const textNode = document.createTextNode('Test Text Node');
     document.body.appendChild(textNode);
 
@@ -316,6 +350,71 @@ describe('UserActionInstrumentation', () => {
       const logs = inMemoryExporter.getFinishedLogRecords();
       expect(logs.length).toBe(1);
       expect(diagErrorSpy).toHaveBeenCalled();
+    });
+
+    it('should emit a one-time deprecation warning when the hook is used', () => {
+      disableInstrumentations();
+      const customInstrumentation = new UserActionInstrumentation({
+        applyCustomLogRecordData: (logRecord) => {
+          logRecord.attributes = {
+            ...logRecord.attributes,
+            'custom.attribute': 'custom-value',
+          };
+        },
+      });
+      const diagWarnSpy = vi
+        .spyOn(
+          (
+            customInstrumentation as unknown as {
+              _diag: { warn: (...a: unknown[]) => void };
+            }
+          )._diag,
+          'warn',
+        )
+        .mockImplementation(() => {});
+
+      enableForTest(customInstrumentation);
+
+      const element = createTestElement();
+      dispatchMouseDownEvent(element, 0);
+      dispatchMouseDownEvent(element, 0);
+
+      expect(diagWarnSpy).toHaveBeenCalledTimes(1);
+      expect(diagWarnSpy).toHaveBeenCalledWith(
+        'applyCustomLogRecordData is deprecated. Use a custom LogRecordProcessor registered with LoggerProvider instead.',
+      );
+    });
+  });
+
+  describe('LogRecordProcessor custom attributes', () => {
+    it('should allow custom LogRecordProcessor to add attributes in onEmit', () => {
+      disableInstrumentations();
+      const memoryExporter = new InMemoryLogRecordExporter();
+      const customProcessor: LogRecordProcessor = {
+        onEmit: (record: ReadWriteLogRecord) => {
+          record.setAttribute('custom.processor.key', 'custom.processor.value');
+        },
+        shutdown: async () => {},
+        forceFlush: async () => {},
+      };
+      const loggerProvider = new LoggerProvider({
+        processors: [
+          customProcessor,
+          new SimpleLogRecordProcessor({ exporter: memoryExporter }),
+        ],
+      });
+
+      const customInstrumentation = new UserActionInstrumentation();
+      enableForTest(customInstrumentation, { loggerProvider });
+
+      const element = createTestElement();
+      dispatchMouseDownEvent(element, 0);
+
+      const logs = memoryExporter.getFinishedLogRecords();
+      expect(logs).toHaveLength(1);
+      expect(logs[0]?.attributes['custom.processor.key']).toBe(
+        'custom.processor.value',
+      );
     });
   });
 });

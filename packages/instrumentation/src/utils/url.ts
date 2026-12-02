@@ -23,6 +23,11 @@ const SENSITIVE_PARAMS = [
   'client_id',
   'signature',
   'hash',
+  'X-Amz-Signature',
+  'X-Amz-Credential',
+  'X-Amz-Security-Token',
+  'sig',
+  'X-Goog-Signature',
 ];
 
 /**
@@ -53,6 +58,35 @@ export function defaultSanitizeUrl(url: string): string {
     }
     return sanitized;
   }
+}
+
+// Only classic-script and module-script invokers report a script URL.
+// Other types report names like BUTTON#checkout.onclick or IMG[src="..."].onload.
+export function sanitizeScriptUrls(
+  script: {
+    invoker: string;
+    invokerType: string;
+    sourceURL: string;
+  },
+  sanitizeUrl?: (url: string) => string,
+): { invoker: string; sourceURL: string } {
+  const { invoker, invokerType, sourceURL } = script;
+  if (!sanitizeUrl) {
+    return { invoker, sourceURL };
+  }
+  return {
+    invoker:
+      typeof invoker === 'string'
+        ? invokerType === 'classic-script' || invokerType === 'module-script'
+          ? sanitizeUrl(invoker)
+          : invoker.replace(/\[src=("[^"]*"|'[^']*'|[^\]]*)\]/gi, '')
+        : invoker,
+    // The browser reports an empty string when it cannot resolve the source URL.
+    sourceURL:
+      typeof sourceURL === 'string' && sourceURL
+        ? sanitizeUrl(sourceURL)
+        : sourceURL,
+  };
 }
 
 /**

@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { LogAttributes, LogRecord } from '@opentelemetry/api-logs';
-import { SeverityNumber } from '@opentelemetry/api-logs';
-import { InstrumentationBase } from '#instrumentation-base';
+import type { Attributes, LogRecord } from '@opentelemetry/api';
+import { SeverityNumber } from '@opentelemetry/api';
+import { InstrumentationBase } from '@opentelemetry/browser-api';
 import { version } from '../../package.json' with { type: 'json' };
 import {
   ATTR_ELEMENT_TIMING_ELEMENT,
@@ -45,8 +45,9 @@ export class ElementTimingInstrumentation extends InstrumentationBase<ElementTim
 
   protected override _init(): void {
     if (!PerformanceObserver.supportedEntryTypes.includes('element')) {
-      throw new Error(
+      throw new DOMException(
         'PerformanceObserver does not support the "element" entry type in this browser.',
+        'NotSupportedError',
       );
     }
   }
@@ -80,7 +81,7 @@ export class ElementTimingInstrumentation extends InstrumentationBase<ElementTim
   }
 
   private _emitElementTiming(entry: PerformanceElementTiming): void {
-    const attributes: LogAttributes = {
+    const attributes: Attributes = {
       [ATTR_ELEMENT_TIMING_IDENTIFIER]: entry.identifier,
       [ATTR_ELEMENT_TIMING_ELEMENT]: entry.element?.tagName?.toLowerCase(),
       [ATTR_ELEMENT_TIMING_RENDER_TIME]: entry.renderTime,
