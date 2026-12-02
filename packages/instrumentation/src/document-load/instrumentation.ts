@@ -7,8 +7,9 @@ import type { Span, TextMapGetter } from '@opentelemetry/api';
 import { ROOT_CONTEXT } from '@opentelemetry/api';
 import { InstrumentationBase } from '@opentelemetry/browser-api';
 import { ATTR_URL_FULL } from '@opentelemetry/semantic-conventions';
-import { defaultSanitizeUrl, getNetworkContextRegistry } from '#utils';
+import { defaultSanitizeUrl } from '#utils';
 import { version } from '../../package.json' with { type: 'json' };
+import { clearDocumentLoadContext, setDocumentLoadContext } from './context.ts';
 import type { DocumentLoadInstrumentationConfig } from './types.ts';
 
 const MAX_RETRIES = 5;
@@ -61,7 +62,7 @@ export class DocumentLoadInstrumentation extends InstrumentationBase<DocumentLoa
     this._cleanup();
     // A disabled instance shares no context. Re-enabling stores it again.
     if (!this._collected) {
-      getNetworkContextRegistry().clearDocumentLoad();
+      clearDocumentLoadContext();
     }
   }
 
@@ -102,7 +103,7 @@ export class DocumentLoadInstrumentation extends InstrumentationBase<DocumentLoa
         );
       }
       // The span never ends, so nothing should point to it.
-      getNetworkContextRegistry().clearDocumentLoad();
+      clearDocumentLoadContext();
       this._span = undefined;
       this._cleanup();
     }, this._retryCount * RETRY_DELAY_MS);
@@ -120,9 +121,9 @@ export class DocumentLoadInstrumentation extends InstrumentationBase<DocumentLoa
   }
 
   /**
-   * Starts the span and stores it in the network context registry. Until
-   * loadEventEnd is known, the stored interval ends at loadEventStart, so a
-   * resource that may have finished after the load event gets no context.
+   * Starts the span and stores its document load context. Until loadEventEnd
+   * is known, the stored interval ends at loadEventStart, so a resource that
+   * may have finished after the load event gets no context.
    */
   private _start(): PerformanceNavigationTiming | undefined {
     const entry = this._getEntry();
@@ -154,7 +155,7 @@ export class DocumentLoadInstrumentation extends InstrumentationBase<DocumentLoa
       ? entry.loadEventEnd
       : entry.loadEventStart;
     if (isValidEnd(entry, end)) {
-      getNetworkContextRegistry().setDocumentLoad(this._span, {
+      setDocumentLoadContext(this._span, {
         startPerfNow: fetchStart,
         endPerfNow: end,
       });

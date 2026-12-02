@@ -6,8 +6,8 @@
 import type { LogRecord } from '@opentelemetry/api';
 import { SeverityNumber } from '@opentelemetry/api';
 import { InstrumentationBase } from '@opentelemetry/browser-api';
-import { getNetworkContextRegistry } from '#utils';
 import { version } from '../../package.json' with { type: 'json' };
+import { getDocumentLoadContext } from '../document-load/context.ts';
 import {
   ATTR_NAVIGATION_CONNECT_END,
   ATTR_NAVIGATION_CONNECT_START,
@@ -221,7 +221,7 @@ export class NavigationTimingInstrumentation extends InstrumentationBase<Navigat
         [ATTR_NAVIGATION_DECODED_BODY_SIZE]: entry.decodedBodySize,
       },
     };
-    const ctx = getNetworkContextRegistry().getDocumentLoadContext();
+    const ctx = getDocumentLoadContext();
     if (ctx) {
       record.context = ctx;
     }

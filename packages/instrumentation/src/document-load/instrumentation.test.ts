@@ -21,8 +21,8 @@ import {
   it,
   vi,
 } from 'vitest';
-import { getNetworkContextRegistry } from '#utils';
 import { enableForTest } from '#utils/test';
+import { clearDocumentLoadContext, getDocumentLoadContext } from './context.ts';
 import { DocumentLoadInstrumentation } from './instrumentation.ts';
 
 const SERVER_TRACE = '1'.repeat(32);
@@ -67,7 +67,7 @@ describe('DocumentLoadInstrumentation', () => {
 
   afterEach(async () => {
     instrumentation.disable();
-    getNetworkContextRegistry().clearDocumentLoad();
+    clearDocumentLoadContext();
     for (const meta of Array.from(document.head.querySelectorAll('meta'))) {
       meta.remove();
     }
@@ -82,7 +82,7 @@ describe('DocumentLoadInstrumentation', () => {
   }
 
   function loadSpanId(): string | undefined {
-    const ctx = getNetworkContextRegistry().getDocumentLoadContext();
+    const ctx = getDocumentLoadContext();
     return ctx && trace.getSpan(ctx)?.spanContext().spanId;
   }
 
@@ -90,7 +90,7 @@ describe('DocumentLoadInstrumentation', () => {
     fetchStart: number,
     responseEnd: number,
   ): string | undefined {
-    const ctx = getNetworkContextRegistry().getContext({
+    const ctx = getDocumentLoadContext({
       name: 'https://example.test/app.js',
       fetchStart,
       responseEnd,
@@ -332,7 +332,7 @@ describe('DocumentLoadInstrumentation', () => {
     it('shares the server trace from the meta tag', () => {
       addMeta('traceparent', `00-${SERVER_TRACE}-${SERVER_SPAN}-01`);
       finishLoad(new W3CTraceContextPropagator());
-      const ctx = getNetworkContextRegistry().getContext({
+      const ctx = getDocumentLoadContext({
         name: 'https://example.test/app.js',
         fetchStart: 20,
         responseEnd: 80,

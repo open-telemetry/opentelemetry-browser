@@ -15,8 +15,11 @@ import {
   it,
   vi,
 } from 'vitest';
-import { getNetworkContextRegistry } from '#utils';
 import { enableForTest, setupTestLogExporter } from '#utils/test';
+import {
+  clearDocumentLoadContext,
+  setDocumentLoadContext,
+} from '../document-load/context.ts';
 import { NavigationTimingInstrumentation } from './instrumentation.ts';
 import {
   ATTR_NAVIGATION_CONNECT_END,
@@ -65,7 +68,7 @@ describe('NavigationTimingInstrumentation', () => {
 
   afterEach(() => {
     instrumentation.disable();
-    getNetworkContextRegistry().clearDocumentLoad();
+    clearDocumentLoadContext();
     inMemoryExporter.reset();
     document.body.innerHTML = '';
     restoreReadyState?.();
@@ -176,7 +179,7 @@ describe('NavigationTimingInstrumentation', () => {
     const span = {
       spanContext: () => ({ traceId: TRACE_ID, spanId: SPAN_ID }),
     } as Span;
-    getNetworkContextRegistry().setDocumentLoad(span, {
+    setDocumentLoadContext(span, {
       startPerfNow: 0,
       endPerfNow: 456,
     });

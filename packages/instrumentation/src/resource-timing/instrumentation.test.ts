@@ -21,6 +21,10 @@ import {
   setupTestDiagLogger,
   setupTestLogExporter,
 } from '#utils/test';
+import {
+  clearDocumentLoadContext,
+  setDocumentLoadContext,
+} from '../document-load/context.ts';
 import * as shimModule from './idle-callback-shim.ts';
 import { ResourceTimingInstrumentation } from './instrumentation.ts';
 import {
@@ -99,7 +103,7 @@ describe('ResourceTimingInstrumentation', () => {
 
   afterEach(() => {
     instrumentation?.disable();
-    getNetworkContextRegistry().clearDocumentLoad();
+    clearDocumentLoadContext();
     inMemoryExporter.reset();
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -863,10 +867,10 @@ describe('ResourceTimingInstrumentation', () => {
       }
 
       beforeEach(() => {
-        getNetworkContextRegistry().setDocumentLoad(
-          makeSpan(LOAD_TRACE_ID, LOAD_SPAN_ID),
-          { startPerfNow: 10, endPerfNow: 500 },
-        );
+        setDocumentLoadContext(makeSpan(LOAD_TRACE_ID, LOAD_SPAN_ID), {
+          startPerfNow: 10,
+          endPerfNow: 500,
+        });
         instrumentation = new ResourceTimingInstrumentation();
         enableForTest(instrumentation);
       });
