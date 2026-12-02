@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-api-v0.2.1...browser-api-v0.3.0) (2026-12-02)
+
+
+### Features
+
+* **api:** log init failures from unsupported browser APIs at debug level ([#570](https://github.com/open-telemetry/opentelemetry-browser/issues/570)) ([b8b65dc](https://github.com/open-telemetry/opentelemetry-browser/commit/b8b65dcdd54eaa10dab8716974ec3f976161c304))
+* **document-load:** join the server trace from meta tags ([#564](https://github.com/open-telemetry/opentelemetry-browser/issues/564)) ([39467d8](https://github.com/open-telemetry/opentelemetry-browser/commit/39467d8ac4c5ab4e2ec908808dc786f0a8de18f4))
+
 ## [0.2.1](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-api-v0.2.0...browser-api-v0.2.1) (2026-11-17)
 
 
