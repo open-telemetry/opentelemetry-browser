@@ -126,7 +126,7 @@ export class LongAnimationFrameInstrumentation extends InstrumentationBase<LongA
     const record: LogRecord = {
       eventName: LONG_ANIMATION_FRAME_EVENT_NAME,
       severityNumber: SeverityNumber.INFO,
-      timestamp: performance.timeOrigin + entry.startTime,
+      timestamp: entry.startTime,
       attributes: {
         [ATTR_LONG_ANIMATION_FRAME_START_TIME]: entry.startTime,
         [ATTR_LONG_ANIMATION_FRAME_DURATION]: entry.duration,
