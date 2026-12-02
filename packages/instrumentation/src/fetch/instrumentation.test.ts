@@ -19,6 +19,7 @@ import type {
 import {
   ATTR_ERROR_TYPE,
   ATTR_HTTP_REQUEST_METHOD,
+  ATTR_HTTP_REQUEST_METHOD_ORIGINAL,
   ATTR_HTTP_RESPONSE_STATUS_CODE,
   ATTR_SERVER_ADDRESS,
   ATTR_SERVER_PORT,
@@ -62,8 +63,7 @@ export const handlers = [
   http.post('/api/post', () => {
     return HttpResponse.json({ ok: true });
   }),
-  // MSW does nt have a specific handler for query
-  http.all('/api/query', () => {
+  http.all('/api/method', () => {
     return HttpResponse.json({ ok: true });
   }),
   http.get('/api/error', () => {
@@ -528,6 +528,7 @@ describe('FetchInstrumentation', () => {
       expect(span.name).toBe('POST');
       expect(span.kind).toEqual(SpanKind.CLIENT);
       expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toEqual('POST');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('post');
       expect(span.attributes[ATTR_URL_FULL]).toEqual(url);
       expect(span.attributes[ATTR_SERVER_ADDRESS]).toEqual(VITEST_SERVER_NAME);
       expect(span.attributes[ATTR_SERVER_PORT]).toEqual(VITEST_SERVER_PORT);
@@ -538,8 +539,45 @@ describe('FetchInstrumentation', () => {
       assertResourceRegistered({ span, url, startTime, endTime });
     });
 
+    it.each(['PROPFIND', 'patch'])(
+      'should name the span HTTP for unknown method %s',
+      async (method) => {
+        const url = getUrlForPath('/api/method');
+        await fetch(url, { method });
+
+        const span = await waitForSpan(url);
+        expect(span.name).toBe('HTTP');
+        expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('_OTHER');
+        expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe(method);
+      },
+    );
+
+    it('should use a configured method as the span name', async () => {
+      enableWithConfig({ knownMethods: ['PROPFIND'] });
+      const url = getUrlForPath('/api/method');
+      await fetch(new Request(url), { method: 'PROPFIND' });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('PROPFIND');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('PROPFIND');
+      expect(
+        span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL],
+      ).toBeUndefined();
+    });
+
+    it('should record the implicit GET when the known list is empty', async () => {
+      enableWithConfig({ knownMethods: [] });
+      const url = getUrlForPath('/api/get');
+      await fetch(url);
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('HTTP');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('_OTHER');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('GET');
+    });
+
     it('should create spans for QUERY requests', async () => {
-      const url = getUrlForPath('/api/query');
+      const url = getUrlForPath('/api/method');
       const startTime = performance.now();
       await fetch(url, { method: 'QUERY' }).then((r) => r.json());
 

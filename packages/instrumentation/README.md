@@ -673,10 +673,14 @@ new FetchInstrumentation({
 | ------------------------------ | --------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `ignoreUrls`                   | `Array<string \| RegExp>`                                                               | —       | List of URLs that we do not want its requests instrumented. You can use strings for a single match or regular expressions to match many. |
 | `propagateTraceHeaderCorsUrls` | `Array<string \| RegExp>`                                                               | —       | List of cross origin URLs to appens trace context headers. You can use strings for a single match or regular expressions to match many.  |
+| `knownMethods`                 | `readonly string[]`                                                                     | —       | Replaces the [default HTTP methods][http-methods]. Matches exact method names after browser normalization.                               |
 | `measureRequestSize`           | `boolean`                                                                               | —       | Set it to `true` to add the request size as a Span attribute.                                                                            |
 | `sanitizeUrl`                  | `(url: string) => string`                                                               | —       | Returns the given URL with sensitive fields `REDACTED`.                                                                                  |
 | `requestHook`                  | `(span: Span, request: Request \| RequestInit) => void`                                 | —       | Function for adding Span attributes or request headers before the request starts and trace headers are injected.                         |
 | `applyCustomAttributesOnSpan`  | `(span: Span, request: Request \| RequestInit, result: Response \| FetchError) => void` | —       | Function that allows you to interact with the Span once the request is finished, before the Span ends.                                   |
+
+[http-methods]:
+  https://opentelemetry.io/docs/specs/semconv/registry/attributes/http/#attr-http-request-method
 
 See [Sharing fetch and XHR hooks](#sharing-fetch-and-xhr-hooks) to reuse
 callbacks across both instrumentations.
@@ -687,8 +691,8 @@ Each `fetch` Span includes:
 
 | Attribute                      | Description                                                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `http.request.method`          | The method of the request in uppercase (GET, POST, PUT, PATCH, QUERY).                                              |
-| `http.request.method_original` | Original HTTP method sent by the client in the request line..                                                       |
+| `http.request.method`          | Known HTTP method, or `_OTHER` for an unknown method. Unknown methods use the Span name `HTTP`.                     |
+| `http.request.method_original` | Original method when it differs from `http.request.method`.                                                         |
 | `url.full`                     | Absolute URL describing a network resource according to RFC3986 (sanitized if passing `sanitizeUrl` config option). |
 | `server.address`               | The hostmane of the request's URL.                                                                                  |
 | `server.port`                  | The port of the request's URL.                                                                                      |
@@ -724,6 +728,7 @@ new XhrInstrumentation({
 | ------------------------------ | ------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ignoreUrls`                   | `Array<string \| RegExp>`                   | —       | List of URLs that we do not want its requests instrumented. You can use strings for a single match or regular expressions to match many.          |
 | `propagateTraceHeaderCorsUrls` | `Array<string \| RegExp>`                   | —       | List of cross origin URLs to appens trace context headers. You can use strings for a single match or regular expressions to match many.           |
+| `knownMethods`                 | `readonly string[]`                         | —       | Replaces the [default HTTP methods][http-methods]. Matches exact method names after browser normalization.                                        |
 | `measureRequestSize`           | `boolean`                                   | —       | Set it to `true` to add the request size as a Span attribute.                                                                                     |
 | `sanitizeUrl`                  | `(url: string) => string`                   | —       | Returns the given URL with sensitive fields `REDACTED`.                                                                                           |
 | `requestHook`                  | `(span: Span, xhr: XMLHttpRequest) => void` | —       | Function for adding Span attributes or request headers via `xhr.setRequestHeader`. Called after `open`, before `send` and trace-header injection. |
@@ -795,8 +800,8 @@ Each `xhr` Span includes:
 
 | Attribute                      | Description                                                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `http.request.method`          | The method of the request in uppercase (GET, POST, PUT, PATCH, QUERY).                                              |
-| `http.request.method_original` | Original HTTP method sent by the client in the request line..                                                       |
+| `http.request.method`          | Known HTTP method, or `_OTHER` for an unknown method. Unknown methods use the Span name `HTTP`.                     |
+| `http.request.method_original` | Original method when it differs from `http.request.method`.                                                         |
 | `url.full`                     | Absolute URL describing a network resource according to RFC3986 (sanitized if passing `sanitizeUrl` config option). |
 | `server.address`               | The hostmane of the request's URL.                                                                                  |
 | `server.port`                  | The port of the request's URL.                                                                                      |

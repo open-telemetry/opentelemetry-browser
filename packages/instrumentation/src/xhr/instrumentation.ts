@@ -19,6 +19,7 @@ import { version } from '../../package.json' with { type: 'json' };
 import { isTracingSuppressed } from '../utils/isTracingSuppressed.ts';
 import { getNetworkContextRegistry } from '../utils/NetworkContextRegistry.ts';
 import {
+  getHttpClientSpanName,
   getXHRBodyLength,
   normalizeHttpRequestMethod,
 } from '../utils/request.ts';
@@ -180,11 +181,10 @@ export class XhrInstrumentation extends InstrumentationBase<XhrInstrumentationCo
   /**
    * Creates a new span when method "send" is called
    */
-  private _createSpan(url: URL, method: string): Span {
-    const origMethod = method;
-    const normMethod = normalizeHttpRequestMethod(method);
+  private _createSpan(url: URL, origMethod: string): Span {
+    const { knownMethods, sanitizeUrl } = this._config;
+    const normMethod = normalizeHttpRequestMethod(origMethod, knownMethods);
     const attributes = {} as Attributes;
-    const { sanitizeUrl } = this._config;
 
     attributes[ATTR_HTTP_REQUEST_METHOD] = normMethod;
     if (normMethod !== origMethod) {
@@ -197,7 +197,7 @@ export class XhrInstrumentation extends InstrumentationBase<XhrInstrumentationCo
       attributes[ATTR_SERVER_PORT] = serverPort;
     }
 
-    return this.tracer.startSpan(normMethod, {
+    return this.tracer.startSpan(getHttpClientSpanName(normMethod), {
       kind: SpanKind.CLIENT,
       attributes,
     });

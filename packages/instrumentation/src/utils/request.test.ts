@@ -313,12 +313,33 @@ describe('getFetchBodyLength', () => {
 });
 
 describe('normalizeHttpRequestMethod', () => {
-  it('should return the method in uppercase', () => {
-    expect(normalizeHttpRequestMethod('get')).toEqual('GET');
-    expect(normalizeHttpRequestMethod('post')).toEqual('POST');
+  it.each(['delete', 'get', 'head', 'options', 'post', 'put'])(
+    'should uppercase %s as the browser does',
+    (method) => {
+      expect(normalizeHttpRequestMethod(method)).toBe(method.toUpperCase());
+    },
+  );
+
+  it.each([
+    ['PATCH', 'PATCH'],
+    ['patch', '_OTHER'],
+    ['QUERY', 'QUERY'],
+    ['query', '_OTHER'],
+    ['foo', '_OTHER'],
+  ])('should classify %s as %s', (method, expected) => {
+    expect(normalizeHttpRequestMethod(method)).toBe(expected);
   });
 
-  it('should return _OTHER if method is not known', () => {
-    expect(normalizeHttpRequestMethod('foo')).toEqual('_OTHER');
+  it('should match the replacement list after browser normalization', () => {
+    const knownMethods = ['GET', 'patch', 'PROPFIND'];
+    expect(normalizeHttpRequestMethod('gEt', knownMethods)).toBe('GET');
+    expect(normalizeHttpRequestMethod('patch', knownMethods)).toBe('patch');
+    expect(normalizeHttpRequestMethod('PATCH', knownMethods)).toBe('_OTHER');
+    expect(normalizeHttpRequestMethod('PROPFIND', knownMethods)).toBe(
+      'PROPFIND',
+    );
+    expect(normalizeHttpRequestMethod('propfind', knownMethods)).toBe('_OTHER');
+    expect(normalizeHttpRequestMethod('get', ['get'])).toBe('_OTHER');
+    expect(normalizeHttpRequestMethod('GET', [])).toBe('_OTHER');
   });
 });

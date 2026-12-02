@@ -57,6 +57,8 @@ export interface FetchInstrumentationConfig {
   applyCustomAttributesOnSpan?: FetchCustomAttributeFunction;
   /** Function for adding custom attributes or headers before the request is handled */
   requestHook?: FetchRequestHookFunction;
+  /** Case-sensitive list of known HTTP methods. Replaces the defaults. */
+  knownMethods?: readonly string[];
   /** Measure outgoing request size */
   measureRequestSize?: boolean;
   /** Custom function to sanitize URLs before adding to log records. */
