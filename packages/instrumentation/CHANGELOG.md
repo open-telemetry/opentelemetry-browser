@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.13.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.12.1...browser-instrumentation-v0.13.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **errors:** normalize non-Error exception values ([#494](https://github.com/open-telemetry/opentelemetry-browser/issues/494))
+
+### Features
+
+* **api:** log init failures from unsupported browser APIs at debug level ([#570](https://github.com/open-telemetry/opentelemetry-browser/issues/570)) ([b8b65dc](https://github.com/open-telemetry/opentelemetry-browser/commit/b8b65dcdd54eaa10dab8716974ec3f976161c304))
+* **document-load:** join the server trace from meta tags ([#564](https://github.com/open-telemetry/opentelemetry-browser/issues/564)) ([39467d8](https://github.com/open-telemetry/opentelemetry-browser/commit/39467d8ac4c5ab4e2ec908808dc786f0a8de18f4))
+* **instrumentation:** report INP attribution as web-vitals event attributes ([#486](https://github.com/open-telemetry/opentelemetry-browser/issues/486)) ([77f9073](https://github.com/open-telemetry/opentelemetry-browser/commit/77f90736634d25ac4d2bb4c8961fd09caa5c92ca))
+
+
+### Bug Fixes
+
+* **deps:** update dependencies ([#565](https://github.com/open-telemetry/opentelemetry-browser/issues/565)) ([173fbcc](https://github.com/open-telemetry/opentelemetry-browser/commit/173fbccdd6f23760e859e991df7cae2f3d0662c1))
+* **deps:** update dependencies ([#580](https://github.com/open-telemetry/opentelemetry-browser/issues/580)) ([f3c80ee](https://github.com/open-telemetry/opentelemetry-browser/commit/f3c80ee12b180a0aac4e770e7fea18fce97e0a4e))
+* **errors:** normalize non-Error exception values ([#494](https://github.com/open-telemetry/opentelemetry-browser/issues/494)) ([7497e35](https://github.com/open-telemetry/opentelemetry-browser/commit/7497e35bd999ad2643135aa18b01341929e0db45))
+* **instrumentation:** skip fetch and xhr instrumentation when tracing is suppressed ([#559](https://github.com/open-telemetry/opentelemetry-browser/issues/559)) ([60fbd29](https://github.com/open-telemetry/opentelemetry-browser/commit/60fbd296ea3db6261c823abfd4a6673c971c3c2e))
+* **test:** capture the request end bound after span export ([#567](https://github.com/open-telemetry/opentelemetry-browser/issues/567)) ([b9e003f](https://github.com/open-telemetry/opentelemetry-browser/commit/b9e003ff034663d47ed3a2a442c1cc5a5f839d1b))
+* **user-action:** capture clicks on SVG targets ([#550](https://github.com/open-telemetry/opentelemetry-browser/issues/550)) ([9273a3a](https://github.com/open-telemetry/opentelemetry-browser/commit/9273a3aaff1dbd49f27de0aa529c937e911f27c1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @opentelemetry/browser-api bumped from ^0.2.1 to ^0.3.0
+
 ## [0.12.1](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.12.0...browser-instrumentation-v0.12.1) (2026-11-17)
 
 
