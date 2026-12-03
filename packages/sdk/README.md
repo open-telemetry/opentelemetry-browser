@@ -379,10 +379,9 @@ resource attribute.
 
 #### resourceAttributes
 
-Key-value pairs to be used as resource attributes. They override detection,
-except for SDK-owned `telemetry.sdk.*` and detector-supplied
-`telemetry.distro.name` and `telemetry.distro.version`. `serviceName` and
-`serviceVersion` take precedence over their corresponding attributes.
+Key-value pairs to be used as resource attributes. They override detection.
+`serviceName` and `serviceVersion` take precedence over their corresponding
+attributes.
 
 #### resource
 
@@ -396,10 +395,6 @@ Only for `startBrowserSdk` and `quickStartBrowserSdk`. A list of resource
 detectors to run once for all signals; later detectors win collisions. No
 detectors run by default. See
 [Browser resource detection](#browser-resource-detection).
-
-A distro can set `telemetry.distro.name` and `telemetry.distro.version` from a
-detector. Those values take precedence over `resourceAttributes`, and when no
-detector sets them the values from `resourceAttributes` are used.
 
 ### Logs configuration
 

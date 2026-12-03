@@ -53,22 +53,6 @@ describe('createResource', () => {
     });
   });
 
-  it('keeps SDK-owned attributes over detected and explicit values', () => {
-    const sdkAttributes = {
-      'telemetry.sdk.name': 'other-sdk',
-      'telemetry.sdk.language': 'other-language',
-      'telemetry.sdk.version': 'other-version',
-    };
-    const resource = createResource({ resourceAttributes: sdkAttributes }, [
-      { detect: () => ({ attributes: sdkAttributes }) },
-    ]);
-    const defaults = defaultResource().attributes;
-
-    for (const key of Object.keys(sdkAttributes)) {
-      expect(resource.attributes[key]).toBe(defaults[key]);
-    }
-  });
-
   it('sets service name and version without changing configured attributes', () => {
     const resourceAttributes = Object.freeze({
       'service.name': 'attribute-service',
@@ -91,56 +75,9 @@ describe('createResource', () => {
     });
   });
 
-  it('keeps detector-supplied distro attributes over explicit values', () => {
-    const resource = createResource(
-      {
-        resourceAttributes: {
-          'telemetry.distro.name': 'explicit-distro',
-          'telemetry.distro.version': 'explicit-version',
-          'service.name': 'my-service',
-        },
-      },
-      [
-        {
-          detect: () => ({
-            attributes: {
-              'telemetry.distro.name': 'my-distro',
-              'telemetry.distro.version': '1.0.0',
-              'service.name': 'detected-service',
-            },
-          }),
-        },
-      ],
-    );
-
-    expect(resource.attributes).toMatchObject({
-      'telemetry.distro.name': 'my-distro',
-      'telemetry.distro.version': '1.0.0',
-      'service.name': 'my-service',
-    });
-  });
-
-  it('keeps explicit distro attributes when detectors do not supply them', () => {
-    const resource = createResource({
-      resourceAttributes: {
-        'telemetry.distro.name': 'my-distro',
-        'telemetry.distro.version': '1.0.0',
-      },
-    });
-
-    expect(resource.attributes).toMatchObject({
-      'telemetry.distro.name': 'my-distro',
-      'telemetry.distro.version': '1.0.0',
-    });
-  });
-
   it('uses a supplied resource unchanged without running detectors', () => {
     const resource = resourceFromAttributes(
-      {
-        'service.name': 'shared-service',
-        'telemetry.distro.name': 'my-distro',
-        'telemetry.distro.version': '1.0.0',
-      },
+      { 'service.name': 'shared-service' },
       { schemaUrl: 'https://opentelemetry.io/schemas/1.43.0' },
     );
     const detector = { detect: vi.fn() };
@@ -151,7 +88,7 @@ describe('createResource', () => {
         {
           resource,
           serviceName: 'ignored-service',
-          resourceAttributes: { 'telemetry.distro.name': 'ignored-distro' },
+          resourceAttributes: { 'browser.language': 'ignored' },
         },
         [detector],
       ),

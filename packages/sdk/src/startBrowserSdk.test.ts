@@ -531,9 +531,6 @@ describe('startBrowserSdk', () => {
           'browser.platform': detected,
           'service.name': detected,
           'service.version': detected,
-          'telemetry.sdk.name': detected,
-          'telemetry.distro.name': detected,
-          'telemetry.distro.version': detected,
         },
       })),
     };
@@ -541,11 +538,7 @@ describe('startBrowserSdk', () => {
     // Act
     browserSdk = startBrowserSdk({
       resourceDetectors: [detector],
-      resourceAttributes: {
-        'service.name': 'my-service',
-        'telemetry.distro.name': 'explicit-distro',
-        'telemetry.distro.version': 'explicit-version',
-      },
+      resourceAttributes: { 'service.name': 'my-service' },
       serviceVersion: '1.0.0',
     });
     logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
@@ -577,9 +570,6 @@ describe('startBrowserSdk', () => {
         'browser.platform': 'detected-value',
         'service.name': 'my-service',
         'service.version': '1.0.0',
-        'telemetry.sdk.name': 'opentelemetry',
-        'telemetry.distro.name': 'detected-value',
-        'telemetry.distro.version': 'detected-value',
       });
     }
     expect(diagErrorSpy).not.toHaveBeenCalled();

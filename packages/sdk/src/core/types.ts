@@ -152,7 +152,7 @@ export type RootConfig = CommonConfig & {
   /**
    * Resource detectors to run once for all signals. Later detectors take
    * precedence over earlier ones. Explicit resource attributes take precedence
-   * over detected attributes, except for SDK/distro-owned telemetry attributes.
+   * over detected attributes.
    * Startup does not wait for asynchronous resource attributes.
    *
    * @defaultValue undefined
