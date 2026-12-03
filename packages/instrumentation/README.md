@@ -680,7 +680,7 @@ new FetchInstrumentation({
 | `applyCustomAttributesOnSpan`  | `(span: Span, request: Request \| RequestInit, result: Response \| FetchError) => void` | —       | Function that allows you to interact with the Span once the request is finished, before the Span ends.                                   |
 
 [http-methods]:
-  https://opentelemetry.io/docs/specs/semconv/registry/attributes/http/#attr-http-request-method
+  https://opentelemetry.io/docs/specs/semconv/registry/attributes/http/#http-request-method
 
 See [Sharing fetch and XHR hooks](#sharing-fetch-and-xhr-hooks) to reuse
 callbacks across both instrumentations.
