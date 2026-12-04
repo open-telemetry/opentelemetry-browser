@@ -175,27 +175,30 @@ function getFormDataSize(formData: FormData): number {
   return size;
 }
 
-const DEFAULT_KNOWN_METHODS = {
-  CONNECT: true,
-  DELETE: true,
-  GET: true,
-  HEAD: true,
-  OPTIONS: true,
-  PATCH: true,
-  POST: true,
-  PUT: true,
-  TRACE: true,
-  // QUERY from https://datatracker.ietf.org/doc/draft-ietf-httpbis-safe-method-w-body/
-  QUERY: true,
-};
-/**
- * Normalize an HTTP request method string per `http.request.method` spec
- * https://github.com/open-telemetry/semantic-conventions/blob/main/docs/http/http-spans.md#http-client-span
- */
-export function normalizeHttpRequestMethod(method: string): string {
-  const methUpper = method.toUpperCase();
-  if (Object.hasOwn(DEFAULT_KNOWN_METHODS, methUpper)) {
-    return methUpper;
-  }
-  return '_OTHER';
+const DEFAULT_KNOWN_METHODS = [
+  'CONNECT',
+  'DELETE',
+  'GET',
+  'HEAD',
+  'OPTIONS',
+  'PATCH',
+  'POST',
+  'PUT',
+  'QUERY',
+  'TRACE',
+];
+
+export function normalizeHttpRequestMethod(
+  method: string,
+  knownMethods: readonly string[] = DEFAULT_KNOWN_METHODS,
+): string {
+  // Fetch and XHR uppercase only these six methods.
+  const normalized = /^(DELETE|GET|HEAD|OPTIONS|POST|PUT)$/i.test(method)
+    ? method.toUpperCase()
+    : method;
+  return knownMethods.includes(normalized) ? normalized : '_OTHER';
+}
+
+export function getHttpClientSpanName(method: string): string {
+  return method === '_OTHER' ? 'HTTP' : method;
 }
