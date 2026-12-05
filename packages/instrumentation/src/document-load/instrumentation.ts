@@ -98,6 +98,16 @@ export class DocumentLoadInstrumentation extends InstrumentationBase<DocumentLoa
         return;
       }
       if (collected === false) {
+        const ended = this._safeExecute(
+          'failed to end document load at loadEventStart',
+          () => this._endAtLoadEventStart(),
+        );
+        if (ended) {
+          this._diag.warn(
+            'Document load: loadEventEnd unavailable, ended span at loadEventStart',
+          );
+          return;
+        }
         this._diag.warn(
           'Document load: no complete navigation timing available',
         );
@@ -107,6 +117,27 @@ export class DocumentLoadInstrumentation extends InstrumentationBase<DocumentLoa
       this._span = undefined;
       this._cleanup();
     }, this._retryCount * RETRY_DELAY_MS);
+  }
+
+  private _endAtLoadEventStart(): boolean {
+    if (!this.isEnabled() || this._collected) {
+      return false;
+    }
+    const entry = this._getEntry();
+    const span = this._span;
+    if (!entry || !span || !isValidEnd(entry, entry.loadEventStart)) {
+      return false;
+    }
+    const fetchStart = Math.max(entry.fetchStart, 0);
+    setDocumentLoadContext(span, {
+      startPerfNow: fetchStart,
+      endPerfNow: entry.loadEventStart,
+    });
+    this._collected = true;
+    this._span = undefined;
+    span.end(performance.timeOrigin + entry.loadEventStart);
+    this._cleanup();
+    return true;
   }
 
   private _getEntry(): PerformanceNavigationTiming | undefined {

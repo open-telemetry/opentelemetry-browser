@@ -307,10 +307,28 @@ describe('DocumentLoadInstrumentation', () => {
       expect(finishedSpan().spanContext().spanId).toBe(spanId);
     });
 
-    it('clears the context when the load interval never completes', () => {
+    it('ends the span at loadEventStart when loadEventEnd never finalizes', () => {
       entry = { ...entry, loadEventStart: 90, loadEventEnd: 0 };
       instrumentation.enable({ tracerProvider });
-      expect(loadSpanId()).toBeDefined();
+      const spanId = loadSpanId();
+      expect(spanId).toBeDefined();
+      vi.runAllTimers();
+      const span = finishedSpan();
+      expect(spanExporter.getFinishedSpans()).toHaveLength(1);
+      expect(span.spanContext().spanId).toBe(spanId);
+      expect(millis(span.startTime)).toBeCloseTo(
+        performance.timeOrigin + 10,
+        2,
+      );
+      expect(millis(span.endTime)).toBeCloseTo(performance.timeOrigin + 90, 2);
+      expect(resourceSpanId(20, 80)).toBe(spanId);
+      expect(resourceSpanId(20, 95)).toBeUndefined();
+    });
+
+    it('clears the context when neither loadEventEnd nor loadEventStart is valid', () => {
+      entry = { ...entry, loadEventStart: 0, loadEventEnd: 0 };
+      instrumentation.enable({ tracerProvider });
+      expect(loadSpanId()).toBeUndefined();
       vi.runAllTimers();
       expect(spanExporter.getFinishedSpans()).toHaveLength(0);
       expect(loadSpanId()).toBeUndefined();
