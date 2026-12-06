@@ -1,6 +1,6 @@
 {
   "name": "@opentelemetry/browser-instrumentation",
-  "version": "0.12.1",
+  "version": "0.13.1",
   "description": "OpenTelemetry browser instrumentations.",
   "keywords": [
     "opentelemetry",
@@ -62,7 +62,7 @@
     "test:coverage": "vitest --coverage"
   },
   "dependencies": {
-    "@opentelemetry/browser-api": "^0.2.1",
+    "@opentelemetry/browser-api": "^0.3.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "web-vitals": "^6.2.3"
   },
@@ -74,7 +74,7 @@
     "@opentelemetry/propagator-b3": "3.1.1",
     "@opentelemetry/sdk-logs": "3.1.1",
     "@opentelemetry/sdk-trace": "3.1.1",
-    "msw": "3.0.7"
+    "msw": "3.0.8"
   },
   "publishConfig": {
     "access": "public"

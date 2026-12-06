@@ -8,6 +8,7 @@ import {
   defaultSanitizeUrl,
   matchesUrl,
   parseUrl,
+  sanitizeScriptUrls,
   serverPortFromUrl,
 } from './url.ts';
 
@@ -22,6 +23,62 @@ describe('defaultSanitizeUrl', () => {
     expect(
       defaultSanitizeUrl(`https://example.test/file?${param}=abc&color=blue`),
     ).toBe(`https://example.test/file?${param}=REDACTED&color=blue`);
+  });
+});
+
+describe('sanitizeScriptUrls', () => {
+  it.each([
+    ['IMG[src="/avatar?token=secret"].onload', 'IMG.onload'],
+    ["IMG[src='/avatar?token=secret'].onload", 'IMG.onload'],
+    ['IMG[src="/avatar?a[0]=1&token=secret"].onload', 'IMG.onload'],
+    [
+      'IFRAME[SRC="https://example.test/embed?token=secret"].onload',
+      'IFRAME.onload',
+    ],
+  ])(
+    'strips src attributes from event-listener invoker %s',
+    (invoker, expected) => {
+      expect(
+        sanitizeScriptUrls(
+          {
+            invoker,
+            invokerType: 'event-listener',
+            sourceURL: 'https://example.test/app.js?token=secret',
+          },
+          defaultSanitizeUrl,
+        ),
+      ).toEqual({
+        invoker: expected,
+        sourceURL: 'https://example.test/app.js?token=REDACTED',
+      });
+    },
+  );
+
+  it('leaves non-src selector attributes and disabled sanitization unchanged', () => {
+    expect(
+      sanitizeScriptUrls(
+        {
+          invoker: 'DIV[data-src="/avatar?token=secret"].onclick',
+          invokerType: 'event-listener',
+          sourceURL: '',
+        },
+        defaultSanitizeUrl,
+      ),
+    ).toEqual({
+      invoker: 'DIV[data-src="/avatar?token=secret"].onclick',
+      sourceURL: '',
+    });
+
+    expect(
+      sanitizeScriptUrls({
+        invoker: 'IMG[src="/avatar?token=secret"].onload',
+        invokerType: 'event-listener',
+        sourceURL: 'https://example.test/app.js?token=secret',
+      }),
+    ).toEqual({
+      invoker: 'IMG[src="/avatar?token=secret"].onload',
+      sourceURL: 'https://example.test/app.js?token=secret',
+    });
   });
 });
 
