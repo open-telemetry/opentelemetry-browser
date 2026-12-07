@@ -28,7 +28,7 @@ const DEFAULT_THRESHOLDS: UserFrustrationThresholds = {
   burstMaxGapMs: 1000,
   burstMaxRadiusPx: 100,
   rageClickThreshold: 3,
-  responseWindowMs: 100,
+  responseWindowMs: 500,
 };
 const DEFAULT_DATA_ATTRIBUTE_NAME = 'data-otel-user-action';
 const RESPONSIVE_INPUT_TYPES = new Set([
@@ -292,18 +292,19 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
     this._flushTimeouts.add(timeout);
   }
 
-  private _detectSignals(burst: Click[]): Array<{
-    type: SignalType;
-    click: Click;
-    clickCount: number;
-    durationMs: number;
-  }> {
+  private _detectSignals(burst: Click[]) {
+    const signals: Array<{
+      type: SignalType;
+      click: Click;
+      clickCount: number;
+      durationMs: number;
+    }> = [];
     const first = burst[0];
     const last = burst.at(-1);
     if (!first || !last) {
       return [];
     }
-    if (
+    const isRageClick =
       !burst.some((click) => click.changedSelection || click.scrolled) &&
       burst.some((click, index) => {
         const windowStart =
@@ -312,33 +313,34 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
           windowStart !== undefined &&
           click.time - windowStart.time <= this._thresholds.burstMaxGapMs
         );
-      })
-    ) {
-      return [
-        {
-          type: 'rage_click',
-          click: first,
-          clickCount: burst.length,
-          durationMs: last.time - first.time,
-        },
-      ];
+      });
+    if (isRageClick) {
+      signals.push({
+        type: 'rage_click',
+        click: first,
+        clickCount: burst.length,
+        durationMs: last.time - first.time,
+      });
     }
     const selectsText = burst.some((click) => click.changedSelection);
-    return burst.flatMap((click) => [
-      ...(click.threwError
-        ? [
-            {
-              type: 'error_click' as const,
-              click,
-              clickCount: 1,
-              durationMs: 0,
-            },
-          ]
-        : []),
-      ...(!selectsText && this._isUnresponsive(click)
-        ? [{ type: 'dead_click' as const, click, clickCount: 1, durationMs: 0 }]
-        : []),
-    ]);
+    for (const click of burst) {
+      if (click.threwError) {
+        signals.push({
+          type: 'error_click',
+          click,
+          clickCount: 1,
+          durationMs: 0,
+        });
+      } else if (!isRageClick && !selectsText && this._isUnresponsive(click)) {
+        signals.push({
+          type: 'dead_click',
+          click,
+          clickCount: 1,
+          durationMs: 0,
+        });
+      }
+    }
+    return signals;
   }
 
   private _emit(

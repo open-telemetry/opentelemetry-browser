@@ -136,6 +136,60 @@ describe('UserFrustrationInstrumentation', () => {
     expect(records()).toHaveLength(0);
   });
 
+  it('credits delayed DOM feedback within the default response window', async () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    enable();
+    button.addEventListener('click', () => {
+      setTimeout(() => {
+        document.body.append(document.createElement('output'));
+      }, 300);
+    });
+
+    click(button);
+    await vi.advanceTimersByTimeAsync(300);
+    flush();
+
+    expect(records()).toHaveLength(0);
+  });
+
+  it('reports an inert click when activity starts after the configured window', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response())),
+    );
+    const button = document.createElement('button');
+    document.body.append(button);
+    enable({ responseWindowMs: 200 });
+
+    click(button);
+    vi.advanceTimersByTime(300);
+    void fetch('/poll');
+    flush();
+
+    expect(records().map((record) => record.eventName)).toEqual([
+      DEAD_CLICK_EVENT_NAME,
+    ]);
+  });
+
+  it('counts an unrelated fetch starting inside the window as page activity', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const button = document.createElement('button');
+    document.body.append(button);
+    enable();
+    setTimeout(() => {
+      void fetch('/poll');
+    }, 300);
+
+    click(button);
+    flush();
+
+    expect(records()).toHaveLength(0);
+  });
+
   it('credits a fetch start as a page response', () => {
     vi.stubGlobal(
       'fetch',
@@ -325,7 +379,7 @@ describe('UserFrustrationInstrumentation', () => {
     expect(records()).toHaveLength(1);
   });
 
-  it('reports an error click', () => {
+  it('reports only an error click when a single click throws', () => {
     enable();
     const button = document.createElement('button');
     document.body.append(button);
@@ -336,8 +390,27 @@ describe('UserFrustrationInstrumentation', () => {
 
     expect(records().map((record) => record.eventName)).toEqual([
       ERROR_CLICK_EVENT_NAME,
-      DEAD_CLICK_EVENT_NAME,
     ]);
+  });
+
+  it('reports a rage burst and its throwing click without dead clicks', () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    enable();
+
+    click(button);
+    vi.advanceTimersByTime(50);
+    click(button);
+    vi.advanceTimersByTime(50);
+    click(button);
+    window.dispatchEvent(new Event('error'));
+    flush();
+
+    expect(records().map((record) => record.eventName)).toEqual([
+      RAGE_CLICK_EVENT_NAME,
+      ERROR_CLICK_EVENT_NAME,
+    ]);
+    expect(records()[1]?.hrTime).toEqual([1767225600, 100000000]);
   });
 
   it('does not report native controls that react without page activity', () => {

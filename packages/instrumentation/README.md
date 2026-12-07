@@ -408,7 +408,13 @@ click with no page response emits `browser.user_action.dead_click`, and a click
 followed by an unhandled error or rejection emits
 `browser.user_action.error_click`. Ordinary clicks are not reported. DOM
 changes, input, scrolling, fetch/XHR starts, and resource timing entries count
-as page responses.
+as page responses. An error click is not also a dead click, but an error click
+can be reported alongside a rage click for the same burst.
+
+The response window is a heuristic, not proof that the click caused the
+activity. Fetch and XHR count when the request starts, not when it completes. A
+shorter window can miss delayed UI feedback; a longer window can let unrelated
+activity such as background polling mask a dead click.
 
 To avoid collecting page content, each record identifies the target by tag name
 and a bounded structural element path. It never captures element text, IDs,
@@ -423,7 +429,7 @@ new UserFrustrationInstrumentation({
   burstMaxGapMs: 1000,
   burstMaxRadiusPx: 100,
   rageClickThreshold: 3,
-  responseWindowMs: 100,
+  responseWindowMs: 500,
   dataAttributeName: 'data-otel-user-action',
 });
 ```
@@ -433,7 +439,7 @@ new UserFrustrationInstrumentation({
 | `burstMaxGapMs`      | `1000`                    | Maximum time between clicks in a rage-click burst.              |
 | `burstMaxRadiusPx`   | `100`                     | Maximum distance in CSS pixels between clicks in a burst.       |
 | `rageClickThreshold` | `3`                       | Clicks required to report a rage click.                         |
-| `responseWindowMs`   | `100`                     | Time after a click in which page activity counts as a response. |
+| `responseWindowMs`   | `500`                     | Time after a click in which page activity counts as a response. |
 | `dataAttributeName`  | `'data-otel-user-action'` | Attribute whose value identifies an application-defined action. |
 
 Native controls that react without a DOM change, including links, editable
