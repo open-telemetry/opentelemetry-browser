@@ -184,6 +184,7 @@ values in `url.full` are redacted with `defaultSanitizeUrl`. Pass it to
 import { startBrowserSdk } from '@opentelemetry/browser-sdk';
 
 const sdk = startBrowserSdk({
+  traces: { exportConfig: { url: 'https://collector.example.com/v1/traces' } },
   instrumentations: [new DocumentLoadInstrumentation()],
 });
 ```
