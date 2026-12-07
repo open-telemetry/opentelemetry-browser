@@ -218,6 +218,45 @@ describe('startBrowserSdk', () => {
     ).toBeDefined();
   });
 
+  it('sends each signal to its own path when both share one exportConfig without a URL', async () => {
+    // Arrange
+    const exportConfig = { headers: { bar: 'baz' } };
+
+    // Act
+    browserSdk = startBrowserSdk({
+      exportConfig: { url: 'http://otlp-signal-endpoint:4318' },
+      batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
+      logs: { exportConfig },
+      traces: { exportConfig },
+    });
+    logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
+    trace.getTracer('traces-sdk-test').startSpan('test').end();
+    await new Promise((r) => setTimeout(r, SCHEDULE_DELAY + 5));
+
+    // Assert
+    expect(fetchSpy.mock.calls.map((args) => args[0]).sort()).toEqual([
+      'http://otlp-signal-endpoint:4318/v1/logs',
+      'http://otlp-signal-endpoint:4318/v1/traces',
+    ]);
+  });
+
+  it('does not modify the config objects it is given', () => {
+    // Arrange
+    const config = {
+      exportConfig: { url: 'http://otlp-signal-endpoint:4318' },
+      batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
+      logs: { exportConfig: { headers: { bar: 'baz' } } },
+      traces: {},
+    };
+    const snapshot = structuredClone(config);
+
+    // Act
+    browserSdk = startBrowserSdk(config);
+
+    // Assert
+    expect(config).toStrictEqual(snapshot);
+  });
+
   it('should accept exporter confgiration with URL and headers', async () => {
     // Act
     browserSdk = startBrowserSdk({

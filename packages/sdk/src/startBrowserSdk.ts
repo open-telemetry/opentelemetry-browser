@@ -124,9 +124,10 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
     return INVALID_CONFIG_SDK;
   }
   // Resolve each signal's config once so it can be validated here and reused
-  // when starting the signals below.
-  const logsConfig: SignalConfig<LogsConfig> = config?.logs || {};
-  const tracesConfig: SignalConfig<TracesConfig> = config?.traces || {};
+  // when starting the signals below. Copies, so the root options pushed down
+  // below never change the caller's objects.
+  const logsConfig: SignalConfig<LogsConfig> = { ...config?.logs };
+  const tracesConfig: SignalConfig<TracesConfig> = { ...config?.traces };
   const signalExportUrls: [string, string | undefined][] = [
     ['Logs SDK', logsConfig.exportConfig?.url],
     ['Traces SDK', tracesConfig.exportConfig?.url],
@@ -166,7 +167,12 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
     // Set the path if endpoint comes from general config
     if (isGenericEndpoint && logsConfig.exportConfig) {
       endpointUrl.pathname = '/v1/logs';
-      logsConfig.exportConfig.url = endpointUrl.href;
+      // A new object: the signals can share one exportConfig, so setting the
+      // URL on it would send the other signal to this path too.
+      logsConfig.exportConfig = {
+        ...logsConfig.exportConfig,
+        url: endpointUrl.href,
+      };
     }
     logsSdk = startLogsSdk({ ...logsConfig, resource });
     sdks.push(logsSdk);
@@ -197,7 +203,10 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
     // Set the path if endpoint comes from general config
     if (isGenericEndpoint && tracesConfig.exportConfig) {
       endpointUrl.pathname = '/v1/traces';
-      tracesConfig.exportConfig.url = endpointUrl.href;
+      tracesConfig.exportConfig = {
+        ...tracesConfig.exportConfig,
+        url: endpointUrl.href,
+      };
     }
     tracesSdk = startTracesSdk({ ...tracesConfig, resource });
     sdks.push(tracesSdk);
