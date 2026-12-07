@@ -27,6 +27,13 @@ export interface InstrumentationDeps {
   readonly loggerProvider?: LoggerProvider;
   /** Used to inject and extract trace context. The default is the global propagation API. */
   readonly propagator?: TextMapPropagator;
+  /**
+   * The URLs the SDK's own exporters send to, as `URL.href` strings. An
+   * instrumentation that observes network requests skips requests to these
+   * URLs, so an export does not produce telemetry that is exported in turn.
+   * The default is none.
+   */
+  readonly exportUrls?: readonly string[];
 }
 
 /**

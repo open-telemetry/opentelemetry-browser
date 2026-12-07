@@ -159,9 +159,9 @@ export async function initOtel(
       new LongAnimationFrameInstrumentation(),
       new NavigationInstrumentation(),
       new NavigationTimingInstrumentation(),
-      new ResourceTimingInstrumentation({
-        ignoreUrls: [config.tracesUrl, config.logsUrl],
-      }),
+      // The SDK skips its own export requests, so no `ignoreUrls` is needed
+      // for the export URLs here or in fetch and XHR.
+      new ResourceTimingInstrumentation(),
       new UserActionInstrumentation(),
       new WebVitalsInstrumentation({
         includeRawAttribution: true,
@@ -171,11 +171,9 @@ export async function initOtel(
       new DocumentLoadInstrumentation(),
       new FetchInstrumentation({
         propagateTraceHeaderCorsUrls: [/.*/],
-        ignoreUrls: [config.tracesUrl, config.logsUrl],
       }),
       new XhrInstrumentation({
         propagateTraceHeaderCorsUrls: [/.*/],
-        ignoreUrls: [config.tracesUrl, config.logsUrl],
       }),
     ],
   });

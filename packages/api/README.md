@@ -11,7 +11,9 @@ The contract between browser SDKs and browser instrumentations:
 - `Instrumentation`: the interface an SDK accepts. Any object with
   `instrumentationName`, `enable(deps?)`, `disable()` and `isEnabled()`.
 - `InstrumentationDeps`: the tracer provider, logger provider and propagator
-  that an SDK passes to `enable()`. Each one falls back to the global API.
+  that an SDK passes to `enable()`. Each one falls back to the global API. It
+  also carries the URLs of the SDK's own exporters, so instrumentations can skip
+  their requests.
 - `InstrumentationBase`: a base class that implements the lifecycle, so an
   instrumentation only adds its own hooks.
 

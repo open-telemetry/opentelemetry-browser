@@ -652,6 +652,68 @@ describe('ResourceTimingInstrumentation', () => {
       );
     });
 
+    it('should ignore entries whose URL is one of the export URLs in deps', () => {
+      instrumentation = new ResourceTimingInstrumentation();
+      enableForTest(instrumentation, {
+        exportUrls: [
+          'https://collector.example/v1/logs',
+          'https://collector.example/v1/traces',
+        ],
+      });
+
+      const entries = [
+        createMockResourceEntry({ name: 'https://collector.example/v1/logs' }),
+        createMockResourceEntry({
+          name: 'https://collector.example/v1/traces',
+        }),
+        // Matched exactly, not as a prefix
+        createMockResourceEntry({
+          name: 'https://collector.example/v1/logs/other',
+        }),
+        createMockResourceEntry({ name: 'https://example.com/app.js' }),
+      ];
+
+      observerCallback(
+        createMockPerformanceObserverEntryList(entries),
+        mockObserver as unknown as PerformanceObserver,
+      );
+
+      triggerIdleCallback(1000);
+
+      const records = inMemoryExporter.getFinishedLogRecords();
+      expect(records.map((r) => r.attributes[ATTR_RESOURCE_URL])).toEqual([
+        'https://collector.example/v1/logs/other',
+        'https://example.com/app.js',
+      ]);
+    });
+
+    it('should apply ignoreUrls together with the export URLs in deps', () => {
+      instrumentation = new ResourceTimingInstrumentation({
+        ignoreUrls: [/analytics/],
+      });
+      enableForTest(instrumentation, {
+        exportUrls: ['https://collector.example/v1/logs'],
+      });
+
+      const entries = [
+        createMockResourceEntry({ name: 'https://collector.example/v1/logs' }),
+        createMockResourceEntry({ name: 'https://example.com/analytics.js' }),
+        createMockResourceEntry({ name: 'https://example.com/app.js' }),
+      ];
+
+      observerCallback(
+        createMockPerformanceObserverEntryList(entries),
+        mockObserver as unknown as PerformanceObserver,
+      );
+
+      triggerIdleCallback(1000);
+
+      const records = inMemoryExporter.getFinishedLogRecords();
+      expect(records.map((r) => r.attributes[ATTR_RESOURCE_URL])).toEqual([
+        'https://example.com/app.js',
+      ]);
+    });
+
     it('should capture all entries when ignoreUrls is empty', () => {
       instrumentation = new ResourceTimingInstrumentation({ ignoreUrls: [] });
       enableForTest(instrumentation);

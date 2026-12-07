@@ -258,6 +258,8 @@ the browser (scripts, stylesheets, images, fonts, XHR/fetch requests, etc.).
 - Captures historical resources loaded before instrumentation was enabled via
   buffered mode
 - Flushes pending entries on visibility change to prevent data loss
+- Skips the export requests of the exporters the Browser SDK creates. Add the
+  URLs of other exporters, such as one in a custom processor, to `ignoreUrls`
 
 #### Configuration
 

@@ -13,6 +13,7 @@ import { setSdkLogger } from './core/diag.ts';
 import { parseExportUrl } from './core/exportUrl.ts';
 import { createResource } from './core/resource.ts';
 import type {
+  ExportConfig,
   LogsConfig,
   LogsSdk,
   RemoveCommonProps,
@@ -73,6 +74,24 @@ function filterInstrumentations(
   );
 }
 
+// Adds the URL the signal's own OTLP exporter sends to, in the `URL.href` form
+// the browser reports for the request. A signal SDK adds that exporter only
+// when its export URL is a string, and does not start when the URL is invalid.
+function addOwnExportUrl({
+  exportUrls,
+  signalSdk,
+  exportConfig,
+}: {
+  exportUrls: string[];
+  signalSdk: LogsSdk | TracesSdk;
+  exportConfig: ExportConfig | undefined;
+}): void {
+  const url = exportConfig?.url;
+  if (!signalSdk.invalidConfig && typeof url === 'string') {
+    exportUrls.push(new URL(url).href);
+  }
+}
+
 // One instance that throws must not stop the SDK from reaching the others.
 function forEachInstrumentation(
   instrumentations: Instrumentation[],
@@ -112,6 +131,9 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
   const sdks: (TracesSdk | LogsSdk)[] = [];
   let logsSdk: LogsSdk | undefined;
   let tracesSdk: TracesSdk | undefined;
+  // Exporters in custom processors are unknown here, so their URLs are not
+  // included.
+  const exportUrls: string[] = [];
 
   // Validate every export URL before starting any signal SDK, so an invalid
   // URL cannot leave one signal exporting while the other refuses to start.
@@ -170,6 +192,13 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
     }
     logsSdk = startLogsSdk({ ...logsConfig, resource });
     sdks.push(logsSdk);
+    // Read now: the signals can share one exportConfig object, and traces
+    // sets its URL below.
+    addOwnExportUrl({
+      exportUrls,
+      signalSdk: logsSdk,
+      exportConfig: logsConfig.exportConfig,
+    });
   }
 
   // Start traces if configured
@@ -201,6 +230,11 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
     }
     tracesSdk = startTracesSdk({ ...tracesConfig, resource });
     sdks.push(tracesSdk);
+    addOwnExportUrl({
+      exportUrls,
+      signalSdk: tracesSdk,
+      exportConfig: tracesConfig.exportConfig,
+    });
   }
 
   const instrumentations = filterInstrumentations(
@@ -212,6 +246,7 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
     tracerProvider: tracesSdk?.tracerProvider,
     loggerProvider: logsSdk?.loggerProvider,
     propagator: tracesSdk?.propagator,
+    exportUrls,
   };
   let isShutdown = false;
 

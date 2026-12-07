@@ -265,10 +265,54 @@ describe('startBrowserSdk', () => {
       tracerProvider: expect.anything(),
       loggerProvider: expect.anything(),
       propagator: expect.anything(),
+      exportUrls: [
+        'http://localhost:4318/v1/logs',
+        'http://localhost:4318/v1/traces',
+      ],
     });
     expect(
       (trace.getTracerProvider() as ProxyTracerProvider).getDelegate(),
     ).toBe(deps.tracerProvider);
+  });
+
+  it('passes the export URLs as the browser serializes them', () => {
+    // Arrange
+    const instrumentation = createFakeInstrumentation();
+
+    // Act
+    browserSdk = startBrowserSdk({
+      instrumentations: [instrumentation],
+      logs: { exportConfig: { url: 'http://COLLECTOR.EXAMPLE:80/v1/logs' } },
+      traces: {
+        exportConfig: { url: 'https://collector.example:443/v1/traces' },
+      },
+    });
+
+    // Assert
+    expect(instrumentation.enable.mock.lastCall?.[0]?.exportUrls).toEqual([
+      'http://collector.example/v1/logs',
+      'https://collector.example/v1/traces',
+    ]);
+  });
+
+  it('passes no export URL for a signal with custom processors and no exportConfig', () => {
+    // Arrange
+    const instrumentation = createFakeInstrumentation();
+    const exporter = new InMemoryLogRecordExporter();
+
+    // Act
+    browserSdk = startBrowserSdk({
+      instrumentations: [instrumentation],
+      exportConfig: { url: 'https://collector.example' },
+      logs: {
+        processors: [new SimpleLogRecordProcessor({ exporter })],
+      },
+    });
+
+    // Assert
+    expect(instrumentation.enable.mock.lastCall?.[0]?.exportUrls).toEqual([
+      'https://collector.example/v1/traces',
+    ]);
   });
 
   it('enabled: false builds the SDK but does not enable instrumentations, and sdk.enable() does', async () => {
