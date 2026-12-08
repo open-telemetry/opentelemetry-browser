@@ -261,8 +261,9 @@ import.
 
 Rename `ExceptionInstrumentation` to `ErrorsInstrumentation` and change its
 import to the errors subpath. It still records uncaught errors and unhandled
-promise rejections as `exception` log events. The custom-attribute hook remains
-`applyCustomAttributes: (error: Error | string) => Attributes`.
+promise rejections as `exception` log events. The custom-attribute hook is still
+`applyCustomAttributes`, but its first argument is now
+`{ message: string; name?: unknown; stack?: unknown } | string`.
 
 In both cases, update filters based on the instrumentation scope as well as the
 import. The new scopes are `@opentelemetry/browser-instrumentation/navigation`

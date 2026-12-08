@@ -12,7 +12,12 @@ import {
   ATTR_EXCEPTION_TYPE,
 } from '@opentelemetry/semantic-conventions';
 import { version } from '../../package.json' with { type: 'json' };
-import type { ErrorsInstrumentationConfig } from './types.ts';
+import type {
+  ApplyCustomAttributesFunction,
+  ErrorsInstrumentationConfig,
+} from './types.ts';
+
+type NormalizedError = Parameters<ApplyCustomAttributesFunction>[0];
 
 const EXCEPTION_EVENT_NAME = 'exception';
 const UNKNOWN_ERROR_MESSAGE = 'Unknown error';
@@ -119,13 +124,13 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
   private _normalizeError(
     error: unknown,
     eventMessage?: string,
-  ): Error | string {
+  ): NormalizedError {
     try {
       if (typeof error === 'object' && error !== null) {
         const candidate = error as Partial<Error>;
         // Keep Error-like values, including errors from another realm.
         if (typeof candidate.message === 'string') {
-          return candidate as Error;
+          return candidate as NormalizedError;
         }
       }
       return String(error);
@@ -140,7 +145,7 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
   }
 
   private _applyCustomAttributes(
-    error: Error | string,
+    error: NormalizedError,
     originalError: unknown,
   ): Attributes {
     const hook = this._config.applyCustomAttributes;

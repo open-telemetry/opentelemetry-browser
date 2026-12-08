@@ -5,8 +5,14 @@
 
 import type { Attributes } from '@opentelemetry/api';
 
+/**
+ * `error` is the thrown value or rejection reason itself when it has a string
+ * `message`, such as an `Error`, an error from another realm, or a plain
+ * object. Only `message` is checked, so `name` and `stack` can hold any value.
+ * Any other value is passed as a string.
+ */
 export type ApplyCustomAttributesFunction = (
-  error: Error | string,
+  error: { message: string; name?: unknown; stack?: unknown } | string,
   originalError: unknown,
 ) => Attributes;
 
