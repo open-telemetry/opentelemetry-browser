@@ -639,11 +639,11 @@ can't be converted to a string.
 
 Each `exception` event includes:
 
-| Attribute              | Description                                                      |
-| ---------------------- | ---------------------------------------------------------------- |
-| `exception.type`       | The error's `name` (omitted when the thrown value is a string).  |
-| `exception.message`    | The error's `message`, or the thrown string itself.              |
-| `exception.stacktrace` | The error's `stack` (omitted when the thrown value is a string). |
+| Attribute              | Description                                         |
+| ---------------------- | --------------------------------------------------- |
+| `exception.type`       | The error's `name`, when it is a string.            |
+| `exception.message`    | The error's `message`, or the thrown string itself. |
+| `exception.stacktrace` | The error's `stack`, when it is a string.           |
 
 ---
 
