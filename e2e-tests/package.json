@@ -12,11 +12,11 @@
     "@opentelemetry/browser-api": "file:../packages/api",
     "@opentelemetry/browser-instrumentation": "file:../packages/instrumentation",
     "@opentelemetry/browser-sdk": "file:../packages/sdk",
-    "@opentelemetry/exporter-logs-otlp-http": "^0.301.2",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
-    "@opentelemetry/instrumentation-fetch": "^0.301.2",
-    "@opentelemetry/sdk-logs": "^3.1.1",
-    "@opentelemetry/sdk-trace": "^3.1.1",
+    "@opentelemetry/exporter-logs-otlp-http": "^0.302.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+    "@opentelemetry/instrumentation-fetch": "^0.302.0",
+    "@opentelemetry/sdk-logs": "^3.1.2",
+    "@opentelemetry/sdk-trace": "^3.1.2",
     "msw": "^3.0.8"
   },
   "msw": {
