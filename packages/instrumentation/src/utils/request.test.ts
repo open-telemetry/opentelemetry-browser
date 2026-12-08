@@ -313,33 +313,49 @@ describe('getFetchBodyLength', () => {
 });
 
 describe('normalizeHttpRequestMethod', () => {
-  it.each(['delete', 'get', 'head', 'options', 'post', 'put'])(
-    'should uppercase %s as the browser does',
+  it.each([
+    'connect',
+    'delete',
+    'get',
+    'head',
+    'options',
+    'patch',
+    'post',
+    'put',
+    'query',
+    'trace',
+  ])('should normalize known method %s case-insensitively', (method) => {
+    expect(normalizeHttpRequestMethod(method)).toBe(method.toUpperCase());
+    expect(normalizeHttpRequestMethod(method.toUpperCase())).toBe(
+      method.toUpperCase(),
+    );
+  });
+
+  it.each(['PROPFIND', 'foo'])(
+    'should return _OTHER for unknown method %s',
     (method) => {
-      expect(normalizeHttpRequestMethod(method)).toBe(method.toUpperCase());
+      expect(normalizeHttpRequestMethod(method)).toBe('_OTHER');
     },
   );
 
-  it.each([
-    ['PATCH', 'PATCH'],
-    ['patch', '_OTHER'],
-    ['QUERY', 'QUERY'],
-    ['query', '_OTHER'],
-    ['foo', '_OTHER'],
-  ])('should classify %s as %s', (method, expected) => {
-    expect(normalizeHttpRequestMethod(method)).toBe(expected);
-  });
-
-  it('should match the replacement list after browser normalization', () => {
+  it('should match the replacement list case-insensitively', () => {
     const knownMethods = ['GET', 'patch', 'PROPFIND'];
     expect(normalizeHttpRequestMethod('gEt', knownMethods)).toBe('GET');
     expect(normalizeHttpRequestMethod('patch', knownMethods)).toBe('patch');
-    expect(normalizeHttpRequestMethod('PATCH', knownMethods)).toBe('_OTHER');
+    expect(normalizeHttpRequestMethod('PATCH', knownMethods)).toBe('patch');
     expect(normalizeHttpRequestMethod('PROPFIND', knownMethods)).toBe(
       'PROPFIND',
     );
-    expect(normalizeHttpRequestMethod('propfind', knownMethods)).toBe('_OTHER');
-    expect(normalizeHttpRequestMethod('get', ['get'])).toBe('_OTHER');
+    expect(normalizeHttpRequestMethod('propfind', knownMethods)).toBe(
+      'PROPFIND',
+    );
+    expect(normalizeHttpRequestMethod('POST', knownMethods)).toBe('_OTHER');
     expect(normalizeHttpRequestMethod('GET', [])).toBe('_OTHER');
+  });
+
+  it('should prefer an exact match when knownMethods differs only by case', () => {
+    const knownMethods = ['patch', 'PATCH'];
+    expect(normalizeHttpRequestMethod('patch', knownMethods)).toBe('patch');
+    expect(normalizeHttpRequestMethod('PATCH', knownMethods)).toBe('PATCH');
   });
 });

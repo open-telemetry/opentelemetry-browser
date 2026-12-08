@@ -192,11 +192,13 @@ export function normalizeHttpRequestMethod(
   method: string,
   knownMethods: readonly string[] = DEFAULT_KNOWN_METHODS,
 ): string {
-  // Fetch and XHR uppercase only these six methods.
-  const normalized = /^(DELETE|GET|HEAD|OPTIONS|POST|PUT)$/i.test(method)
-    ? method.toUpperCase()
-    : method;
-  return knownMethods.includes(normalized) ? normalized : '_OTHER';
+  if (knownMethods.includes(method)) {
+    return method;
+  }
+  const upper = method.toUpperCase();
+  return (
+    knownMethods.find((known) => known.toUpperCase() === upper) ?? '_OTHER'
+  );
 }
 
 export function getHttpClientSpanName(method: string): string {

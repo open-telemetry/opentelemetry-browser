@@ -606,18 +606,27 @@ describe('XhrInstrumentation', () => {
       assertResourceRegistered({ span, url, startTime, endTime });
     });
 
-    it.each(['PROPFIND', 'patch'])(
-      'should name the span HTTP for unknown method %s',
-      async (method) => {
-        const url = getUrlForPath('/api/method');
-        await doXhrRequest({ method, url });
+    it('should name the span HTTP for an unknown method', async () => {
+      const url = getUrlForPath('/api/method');
+      await doXhrRequest({ method: 'PROPFIND', url });
 
-        const span = await waitForSpan(url);
-        expect(span.name).toBe('HTTP');
-        expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('_OTHER');
-        expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe(method);
-      },
-    );
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('HTTP');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('_OTHER');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe(
+        'PROPFIND',
+      );
+    });
+
+    it('should normalize lowercase known methods case-insensitively', async () => {
+      const url = getUrlForPath('/api/method');
+      await doXhrRequest({ method: 'patch', url });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('PATCH');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('PATCH');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('patch');
+    });
 
     it('should use a configured method as the span name', async () => {
       enableWithConfig({ knownMethods: ['PROPFIND'] });
@@ -630,6 +639,19 @@ describe('XhrInstrumentation', () => {
       expect(
         span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL],
       ).toBeUndefined();
+    });
+
+    it('should match configured knownMethods case-insensitively', async () => {
+      enableWithConfig({ knownMethods: ['PROPFIND'] });
+      const url = getUrlForPath('/api/method');
+      await doXhrRequest({ method: 'propfind', url });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('PROPFIND');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('PROPFIND');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe(
+        'propfind',
+      );
     });
 
     it('should create spans for QUERY requests', async () => {
