@@ -60,7 +60,9 @@ export class DocumentLoadInstrumentation extends InstrumentationBase<DocumentLoa
 
   protected override _onDisable(): void {
     this._cleanup();
-    // A disabled instance shares no context. Re-enabling stores it again.
+    // Until the span ends, disable() withdraws its context and enable() stores
+    // it again. An ended span keeps its context: it is exported, so timing
+    // events emitted later can still point to it.
     if (!this._collected) {
       clearDocumentLoadContext();
     }
