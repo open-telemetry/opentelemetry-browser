@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-sdk-v0.9.2...browser-sdk-v0.10.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk:** support resource detectors ([#555](https://github.com/open-telemetry/opentelemetry-browser/issues/555))
+
+### Features
+
+* **sdk:** support resource detectors ([#555](https://github.com/open-telemetry/opentelemetry-browser/issues/555)) ([4e848b9](https://github.com/open-telemetry/opentelemetry-browser/commit/4e848b97b78f05f80d12c367775dac1461fb5746))
+
 ## [0.9.2](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-sdk-v0.9.1...browser-sdk-v0.9.2) (2026-12-02)
 
 

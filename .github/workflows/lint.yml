@@ -29,3 +29,11 @@ jobs:
       - run: npm ci
 
       - run: npm run lint:ci
+
+      - name: Check MSW service workers match the installed msw
+        run: |
+          npx turbo run msw:init
+          if ! git diff --exit-code -- '*/mockServiceWorker.js'; then
+            echo "::error::MSW service workers are stale. Run 'npx turbo run msw:init' and commit the result."
+            exit 1
+          fi
