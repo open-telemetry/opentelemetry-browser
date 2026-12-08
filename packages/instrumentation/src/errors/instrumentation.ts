@@ -94,11 +94,14 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
       if (typeof normalizedError === 'string') {
         errorAttributes = { [ATTR_EXCEPTION_MESSAGE]: normalizedError };
       } else {
-        errorAttributes = {
-          [ATTR_EXCEPTION_TYPE]: normalizedError.name,
-          [ATTR_EXCEPTION_MESSAGE]: normalizedError.message,
-          [ATTR_EXCEPTION_STACKTRACE]: normalizedError.stack,
-        };
+        const { name, message, stack } = normalizedError;
+        errorAttributes = { [ATTR_EXCEPTION_MESSAGE]: message };
+        if (typeof name === 'string') {
+          errorAttributes[ATTR_EXCEPTION_TYPE] = name;
+        }
+        if (typeof stack === 'string') {
+          errorAttributes[ATTR_EXCEPTION_STACKTRACE] = stack;
+        }
       }
 
       // Rejections carry no location, and ErrorEvent reports an unknown one
