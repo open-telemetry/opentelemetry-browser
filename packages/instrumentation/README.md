@@ -225,7 +225,18 @@ based. Without a valid server context, the span starts a new trace.
 
 Detailed timings come from the navigation-timing and resource-timing
 instrumentations, so there are no `documentFetch` or `resourceFetch` child spans
-or span events.
+or span events. Their events carry the `documentLoad` span context instead:
+
+- The navigation-timing event gets the `documentLoad` context.
+- A resource-timing event gets it when the resource started at or after
+  `fetchStart` and finished by `loadEventEnd`. A matching fetch or XHR span
+  takes precedence. Resources that finish after `loadEventEnd` get no context.
+
+The span starts in the load handler, before those events are emitted, so the
+order the instrumentations are enabled in does not matter during load. When
+enabling them after the page has loaded, enable document load first, since
+navigation-timing emits as soon as it is enabled. Disabling document load before
+its span ends removes the context, and re-enabling it brings the same span back.
 
 ---
 
@@ -639,11 +650,11 @@ can't be converted to a string.
 
 Each `exception` event includes:
 
-| Attribute              | Description                                                      |
-| ---------------------- | ---------------------------------------------------------------- |
-| `exception.type`       | The error's `name` (omitted when the thrown value is a string).  |
-| `exception.message`    | The error's `message`, or the thrown string itself.              |
-| `exception.stacktrace` | The error's `stack` (omitted when the thrown value is a string). |
+| Attribute              | Description                                         |
+| ---------------------- | --------------------------------------------------- |
+| `exception.type`       | The error's `name`, when it is a string.            |
+| `exception.message`    | The error's `message`, or the thrown string itself. |
+| `exception.stacktrace` | The error's `stack`, when it is a string.           |
 
 ---
 
