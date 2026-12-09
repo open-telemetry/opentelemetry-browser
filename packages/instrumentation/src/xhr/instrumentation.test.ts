@@ -575,6 +575,9 @@ describe('XhrInstrumentation', () => {
       expect(span.name).toBe('GET');
       expect(span.kind).toEqual(SpanKind.CLIENT);
       expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toEqual('GET');
+      expect(
+        span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL],
+      ).toBeUndefined();
       expect(span.attributes[ATTR_URL_FULL]).toEqual(url);
       expect(span.attributes[ATTR_SERVER_ADDRESS]).toEqual(VITEST_SERVER_NAME);
       expect(span.attributes[ATTR_SERVER_PORT]).toEqual(VITEST_SERVER_PORT);
@@ -652,6 +655,17 @@ describe('XhrInstrumentation', () => {
       expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe(
         'propfind',
       );
+    });
+
+    it('should treat every method as unknown when the known list is empty', async () => {
+      enableWithConfig({ knownMethods: [] });
+      const url = getUrlForPath('/api/get');
+      await doXhrRequest({ method: 'GET', url });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('HTTP');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('_OTHER');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('GET');
     });
 
     it('should create spans for QUERY requests', async () => {

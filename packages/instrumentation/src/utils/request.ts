@@ -188,6 +188,13 @@ const DEFAULT_KNOWN_METHODS = [
   'TRACE',
 ];
 
+/**
+ * Maps `method` to its entry in `knownMethods` (default: the RFC 9110 methods
+ * plus PATCH and QUERY), or to `_OTHER`. An exact match wins; otherwise the
+ * first case-insensitive match is returned, so the attribute carries the
+ * configured spelling.
+ * https://github.com/open-telemetry/semantic-conventions/blob/main/docs/registry/attributes/http.md#http-request-method
+ */
 export function normalizeHttpRequestMethod(
   method: string,
   knownMethods: readonly string[] = DEFAULT_KNOWN_METHODS,
@@ -201,6 +208,11 @@ export function normalizeHttpRequestMethod(
   );
 }
 
+/**
+ * Span name for an HTTP client span. `method` must already be normalized;
+ * `_OTHER` becomes `HTTP`.
+ * https://github.com/open-telemetry/semantic-conventions/blob/main/docs/http/http-spans.md#name
+ */
 export function getHttpClientSpanName(method: string): string {
   return method === '_OTHER' ? 'HTTP' : method;
 }

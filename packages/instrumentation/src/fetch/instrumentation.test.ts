@@ -506,6 +506,9 @@ describe('FetchInstrumentation', () => {
       expect(span.name).toBe('GET');
       expect(span.kind).toEqual(SpanKind.CLIENT);
       expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toEqual('GET');
+      expect(
+        span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL],
+      ).toBeUndefined();
       expect(span.attributes[ATTR_URL_FULL]).toEqual(url);
       expect(span.attributes[ATTR_SERVER_ADDRESS]).toEqual(VITEST_SERVER_NAME);
       expect(span.attributes[ATTR_SERVER_PORT]).toEqual(VITEST_SERVER_PORT);
@@ -564,7 +567,7 @@ describe('FetchInstrumentation', () => {
     it('should use a configured method as the span name', async () => {
       enableWithConfig({ knownMethods: ['PROPFIND'] });
       const url = getUrlForPath('/api/method');
-      await fetch(new Request(url), { method: 'PROPFIND' });
+      await fetch(url, { method: 'PROPFIND' });
 
       const span = await waitForSpan(url);
       expect(span.name).toBe('PROPFIND');
