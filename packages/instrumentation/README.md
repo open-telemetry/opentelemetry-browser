@@ -639,14 +639,18 @@ can't be converted to a string.
 
 Each `exception` event includes:
 
-| Attribute              | Description                                                                         |
-| ---------------------- | ----------------------------------------------------------------------------------- |
-| `exception.type`       | The error's `name`, when it is a string.                                            |
-| `exception.message`    | The error's `message`, or the thrown string itself.                                 |
-| `exception.stacktrace` | The error's `stack`, when it is a string.                                           |
-| `code.file.path`       | The script URL from the `error` event (omitted when unknown and for rejections).    |
-| `code.line.number`     | The line number from the `error` event (omitted when unknown and for rejections).   |
-| `code.column.number`   | The column number from the `error` event (omitted when unknown and for rejections). |
+| Attribute              | Description                                         |
+| ---------------------- | --------------------------------------------------- |
+| `exception.type`       | The error's `name`, when it is a string.            |
+| `exception.message`    | The error's `message`, or the thrown string itself. |
+| `exception.stacktrace` | The error's `stack`, when it is a string.           |
+| `code.file.path`       | The script URL from the `error` event.              |
+| `code.line.number`     | The line number from the `error` event.             |
+| `code.column.number`   | The column number from the `error` event.           |
+
+The `code.*` attributes are recorded only when the browser reports a location.
+Unhandled rejections and muted cross-origin errors (`Script error.`) have none.
+`code.file.path` is the full script URL, including any query string.
 
 ---
 

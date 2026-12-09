@@ -388,20 +388,19 @@ describe('ErrorsInstrumentation', () => {
       });
     });
 
-    it('should set code attributes on the event.message fallback path', () => {
+    it('should omit code attributes for a muted cross-origin error', () => {
+      // https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception
       dispatchErrorEvent(undefined, 'Script error.', {
-        filename: 'https://example.com/app.js',
-        lineno: 1,
-        colno: 1,
+        filename: '',
+        lineno: 0,
+        colno: 0,
       });
 
       const logs = getErrorLogs();
       expect(logs).toHaveLength(1);
-      expect(logs[0]?.attributes[ATTR_CODE_FILE_PATH]).toBe(
-        'https://example.com/app.js',
-      );
-      expect(logs[0]?.attributes[ATTR_CODE_LINE_NUMBER]).toBe(1);
-      expect(logs[0]?.attributes[ATTR_CODE_COLUMN_NUMBER]).toBe(1);
+      expect(logs[0]?.attributes).not.toHaveProperty(ATTR_CODE_FILE_PATH);
+      expect(logs[0]?.attributes).not.toHaveProperty(ATTR_CODE_LINE_NUMBER);
+      expect(logs[0]?.attributes).not.toHaveProperty(ATTR_CODE_COLUMN_NUMBER);
     });
 
     it('should omit code attributes when the location is unknown', () => {
