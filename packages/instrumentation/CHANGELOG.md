@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.13.0...browser-instrumentation-v0.13.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **long-animation-frame:** pass the entry start time as the raw log timestamp ([#583](https://github.com/open-telemetry/opentelemetry-browser/issues/583)) ([f8599f2](https://github.com/open-telemetry/opentelemetry-browser/commit/f8599f2a9a0d24a081b1999db92013260deba84d))
+
 ## [0.13.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.12.1...browser-instrumentation-v0.13.0) (2026-12-02)
 
 
