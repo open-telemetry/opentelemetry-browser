@@ -417,9 +417,13 @@ shorter window can miss delayed UI feedback; a longer window can let unrelated
 activity such as background polling mask a dead click.
 
 To avoid collecting page content, each record identifies the target by tag name
-and a bounded structural element path. It never captures element text, IDs,
-classes, or arbitrary attribute values. Add `data-otel-user-action` to a
-meaningful ancestor when an application-defined action name is needed.
+and a bounded structural element path. The path can cross shadow boundaries and
+is not a CSS selector. Coordinates are relative to the page. It never captures
+element text, IDs, classes, or arbitrary attribute values. Add
+`data-otel-user-action` to a meaningful ancestor or shadow host when an
+application-defined action name is needed. Only the configured attribute is
+reported in `browser.element.attributes` (as `user-action` by default); it is
+omitted for disabled controls and their descendants.
 
 #### Configuration
 

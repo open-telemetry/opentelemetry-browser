@@ -72,10 +72,16 @@ describe('UserFrustrationInstrumentation', () => {
         bubbles: true,
         clientX: x,
         clientY: y,
+        composed: true,
       }),
     );
     element.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }),
+      new MouseEvent('click', {
+        bubbles: true,
+        clientX: x,
+        clientY: y,
+        composed: true,
+      }),
     );
   };
 
@@ -95,11 +101,107 @@ describe('UserFrustrationInstrumentation', () => {
     expect(records()[0]).toMatchObject({
       eventName: DEAD_CLICK_EVENT_NAME,
       attributes: {
-        'browser.user_action.target': 'button',
-        'browser.user_action.name': 'save',
+        'browser.tag_name': 'BUTTON',
+        'browser.element.attributes': { 'user-action': 'save' },
+        'browser.page.x': 10,
+        'browser.page.y': 20,
         'browser.user_action.click_count': 1,
       },
       hrTime: [1767225600, 0],
+    });
+  });
+
+  it('resolves an action label across nested shadow hosts', () => {
+    const host = document.createElement('outer-control');
+    host.setAttribute('data-otel-user-action', 'save');
+    host.setAttribute('data-otel-private', 'discard');
+    host.id = 'private-id';
+    const nestedHost = document.createElement('inner-control');
+    host.attachShadow({ mode: 'open' }).append(nestedHost);
+    const button = document.createElement('button');
+    button.className = 'private-class';
+    nestedHost.attachShadow({ mode: 'open' }).append(button);
+    document.body.append(host);
+    enable();
+
+    click(button);
+    flush();
+
+    expect(records()).toHaveLength(1);
+    const attributes = records()[0]?.attributes;
+    expect(attributes?.['browser.element.attributes']).toEqual({
+      'user-action': 'save',
+    });
+    expect(attributes?.['browser.user_action.element_path']).toBe(
+      'html > body > outer-control > ::shadow > inner-control > ::shadow > button',
+    );
+    expect(attributes).not.toHaveProperty(['browser.css_selector']);
+  });
+
+  it('uses the nearest literal configured attribute without collecting others', () => {
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute('data-otel-action:kind', 'outer');
+    const button = document.createElement('button');
+    button.setAttribute('data-otel-action:kind', 'inner');
+    button.setAttribute('data-otel-user-action', 'not configured');
+    wrapper.append(button);
+    document.body.append(wrapper);
+    enable({ dataAttributeName: 'data-otel-action:kind' });
+
+    click(button);
+    flush();
+
+    expect(records()).toHaveLength(1);
+    expect(records()[0]?.attributes['browser.element.attributes']).toEqual({
+      'action:kind': 'inner',
+    });
+  });
+
+  it.each(['aria-disabled', 'disabled'])(
+    'does not label clicks inside a %s control',
+    (attribute) => {
+      const wrapper = document.createElement('div');
+      wrapper.setAttribute('data-otel-user-action', 'outer');
+      const button = document.createElement('button');
+      button.setAttribute(attribute, 'true');
+      const child = document.createElement('span');
+      child.setAttribute('data-otel-user-action', 'inner');
+      button.append(child);
+      wrapper.append(button);
+      document.body.append(wrapper);
+      enable();
+
+      click(child);
+      flush();
+
+      expect(records()).toHaveLength(1);
+      expect(
+        records()[0]?.attributes['browser.element.attributes'],
+      ).toBeUndefined();
+    },
+  );
+
+  it('reports page coordinates but groups by client coordinates', () => {
+    let scrollOffset = 100;
+    vi.spyOn(MouseEvent.prototype, 'pageX', 'get').mockImplementation(function (
+      this: MouseEvent,
+    ) {
+      return this.clientX + scrollOffset;
+    });
+    vi.spyOn(MouseEvent.prototype, 'pageY', 'get').mockReturnValue(220);
+    const button = document.createElement('button');
+    document.body.append(button);
+    enable({ rageClickThreshold: 2 });
+
+    click(button);
+    scrollOffset = 300;
+    click(button);
+    flush();
+
+    expect(records()).toHaveLength(1);
+    expect(records()[0]).toMatchObject({
+      eventName: RAGE_CLICK_EVENT_NAME,
+      attributes: { 'browser.page.x': 110, 'browser.page.y': 220 },
     });
   });
 

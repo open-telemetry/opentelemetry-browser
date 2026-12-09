@@ -18,7 +18,7 @@ export interface UserFrustrationInstrumentationConfig {
   burstMaxRadiusPx?: number;
   /** Number of clicks in a burst required for a rage click. @defaultValue 3 */
   rageClickThreshold?: number;
-  /** Time in which page activity is credited as a click response. @defaultValue 100 */
+  /** Time in which page activity is credited as a click response. @defaultValue 500 */
   responseWindowMs?: number;
 }
 

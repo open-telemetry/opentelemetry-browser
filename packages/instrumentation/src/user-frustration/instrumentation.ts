@@ -6,15 +6,17 @@ import type { Attributes, LogRecord } from '@opentelemetry/api';
 import { context, SeverityNumber } from '@opentelemetry/api';
 import { InstrumentationBase } from '@opentelemetry/browser-api';
 import { version } from '../../package.json' with { type: 'json' };
+import {
+  ATTR_PAGE_X,
+  ATTR_PAGE_Y,
+  ATTR_TAG_NAME,
+  ATTR_TAGS,
+} from '../user-action/semconv.ts';
 import { isTracingSuppressed } from '../utils/isTracingSuppressed.ts';
 import {
   ATTR_CLICK_COUNT,
-  ATTR_CLIENT_X,
-  ATTR_CLIENT_Y,
   ATTR_DURATION_MS,
   ATTR_ELEMENT_PATH,
-  ATTR_NAME,
-  ATTR_TARGET,
   DEAD_CLICK_EVENT_NAME,
   ERROR_CLICK_EVENT_NAME,
   RAGE_CLICK_EVENT_NAME,
@@ -47,9 +49,11 @@ type SignalType = 'rage_click' | 'dead_click' | 'error_click';
 type Click = {
   target: Element;
   elementPath: string;
-  actionName?: string;
+  actionAttribute?: Record<string, string>;
   clientX: number;
   clientY: number;
+  pageX: number;
+  pageY: number;
   time: number;
   timestamp: number;
   gotResponse: boolean;
@@ -195,9 +199,11 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
       const click: Click = {
         target,
         elementPath: this._elementPath(target),
-        actionName: this._actionName(target),
+        actionAttribute: this._actionAttribute(target),
         clientX: event.clientX,
         clientY: event.clientY,
+        pageX: event.pageX,
+        pageY: event.pageY,
         time: now,
         timestamp: Date.now(),
         gotResponse:
@@ -356,14 +362,14 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
           ? DEAD_CLICK_EVENT_NAME
           : ERROR_CLICK_EVENT_NAME;
     const attributes: Attributes = {
-      [ATTR_TARGET]: click.target.tagName.toLowerCase(),
+      [ATTR_TAG_NAME]: click.target.tagName,
       [ATTR_ELEMENT_PATH]: click.elementPath,
       [ATTR_CLICK_COUNT]: clickCount,
-      [ATTR_CLIENT_X]: click.clientX,
-      [ATTR_CLIENT_Y]: click.clientY,
+      [ATTR_PAGE_X]: click.pageX,
+      [ATTR_PAGE_Y]: click.pageY,
     };
-    if (click.actionName) {
-      attributes[ATTR_NAME] = click.actionName;
+    if (click.actionAttribute) {
+      attributes[ATTR_TAGS] = click.actionAttribute;
     }
     if (type === 'rage_click') {
       attributes[ATTR_DURATION_MS] = Math.round(durationMs);
@@ -433,13 +439,30 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
     return target instanceof Element ? target : undefined;
   }
 
-  private _actionName(target: Element): string | undefined {
+  private _actionAttribute(
+    target: Element,
+  ): Record<string, string> | undefined {
     const attributeName =
       this._config.dataAttributeName ?? DEFAULT_DATA_ATTRIBUTE_NAME;
-    return (
-      target.closest(`[${attributeName}]`)?.getAttribute(attributeName) ??
-      undefined
-    );
+    let value: string | null = null;
+    let element: Element | null = target;
+    while (element) {
+      if (element.matches(':disabled, [aria-disabled="true" i]')) {
+        return undefined;
+      }
+      // A literal attribute lookup needs no selector escaping. Keep the
+      // nearest match, but still check ancestors for a disabled control.
+      value ??= element.getAttribute(attributeName);
+      const root = element.getRootNode();
+      element =
+        element.parentElement ??
+        (root instanceof ShadowRoot ? root.host : null);
+    }
+    if (!value) {
+      return undefined;
+    }
+    // Use the same key format as user-action without collecting other attrs.
+    return { [attributeName.replace(/^data-otel-/, '')]: value };
   }
 
   private _selectionText(): string {
