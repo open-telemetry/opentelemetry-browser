@@ -8,6 +8,7 @@ import { SeverityNumber } from '@opentelemetry/api';
 import { InstrumentationBase } from '@opentelemetry/browser-api';
 import { getNetworkContextRegistry } from '#utils';
 import { version } from '../../package.json' with { type: 'json' };
+import { getDocumentLoadContext } from '../document-load/context.ts';
 import { matchesUrl } from '../utils/url.ts';
 import type { IdleCallbackHandle } from './idle-callback-shim.ts';
 import {
@@ -272,6 +273,11 @@ export class ResourceTimingInstrumentation extends InstrumentationBase<ResourceT
       if (ctx) {
         record.context = ctx;
         registry.unregister(entry);
+      } else {
+        const loadCtx = getDocumentLoadContext(entry);
+        if (loadCtx) {
+          record.context = loadCtx;
+        }
       }
       this.logger.emit(record);
     } catch (error) {

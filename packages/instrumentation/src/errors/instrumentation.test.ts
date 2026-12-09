@@ -204,6 +204,29 @@ describe('ErrorsInstrumentation', () => {
       expect(attributes?.[ATTR_EXCEPTION_STACKTRACE]).toBe('trace');
     });
 
+    const fixtureStack = 'Error: fixture\n    at test.js:1:1';
+    it.each([
+      [7, 42, {}],
+      ['CustomError', 42, { [ATTR_EXCEPTION_TYPE]: 'CustomError' }],
+      [7, fixtureStack, { [ATTR_EXCEPTION_STACKTRACE]: fixtureStack }],
+      [undefined, undefined, {}],
+      ['', '', { [ATTR_EXCEPTION_TYPE]: '', [ATTR_EXCEPTION_STACKTRACE]: '' }],
+    ])(
+      'should record only string attributes for name %j and stack %j',
+      (name, stack, expected) => {
+        const error = { message: 'fixture', name, stack };
+        const attributes = { [ATTR_EXCEPTION_MESSAGE]: 'fixture', ...expected };
+
+        dispatchErrorEvent(error);
+        dispatchUnhandledRejection(error);
+
+        expect(getErrorLogs().map((log) => log.attributes)).toStrictEqual([
+          attributes,
+          attributes,
+        ]);
+      },
+    );
+
     it.each([
       ['foo', 'Uncaught foo', 'foo'],
       ['', 'Uncaught ', ''],
