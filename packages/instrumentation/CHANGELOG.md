@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.14.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.13.1...browser-instrumentation-v0.14.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk:** set export URLs per signal and add exportBaseUrl to quickStartBrowserSdk ([#598](https://github.com/open-telemetry/opentelemetry-browser/issues/598))
+
+### Features
+
+* **instrumentation:** share document load context with timing events ([#563](https://github.com/open-telemetry/opentelemetry-browser/issues/563)) ([ab8be1e](https://github.com/open-telemetry/opentelemetry-browser/commit/ab8be1e0e58d79714f9a71f905daa064d0531326))
+* **sdk:** set export URLs per signal and add exportBaseUrl to quickStartBrowserSdk ([#598](https://github.com/open-telemetry/opentelemetry-browser/issues/598)) ([bce768f](https://github.com/open-telemetry/opentelemetry-browser/commit/bce768f05adaa56c02ea6ab240f65cbc7bc82987))
+
+
+### Bug Fixes
+
+* **deps:** update opentelemetry ([#592](https://github.com/open-telemetry/opentelemetry-browser/issues/592)) ([3ea9689](https://github.com/open-telemetry/opentelemetry-browser/commit/3ea96896b50984284a7c24ea3cd10ec5c3dd2d36))
+* **errors:** omit non-string exception.type and exception.stacktrace attributes ([#588](https://github.com/open-telemetry/opentelemetry-browser/issues/588)) ([71467a4](https://github.com/open-telemetry/opentelemetry-browser/commit/71467a41380143e108a8a253b00c15fa30b6d724))
+* **instrumentation:** keep the span of an XHR that is sent again while in flight ([#603](https://github.com/open-telemetry/opentelemetry-browser/issues/603)) ([128b948](https://github.com/open-telemetry/opentelemetry-browser/commit/128b9483290d16072a9c10308683fb6b1f530840))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @opentelemetry/browser-api bumped from ^0.3.0 to ^0.4.0
+
 ## [0.13.1](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.13.0...browser-instrumentation-v0.13.1) (2026-12-04)
 
 
