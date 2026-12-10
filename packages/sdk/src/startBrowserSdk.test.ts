@@ -479,6 +479,28 @@ describe('startBrowserSdk', () => {
     ]);
   });
 
+  it('drops the fragment of an export URL', async () => {
+    // Arrange
+    const instrumentation = createFakeInstrumentation();
+
+    // Act
+    browserSdk = startBrowserSdk({
+      instrumentations: [instrumentation],
+      batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
+      logs: { exportConfig: { url: `${LOGS_URL}#fragment` } },
+      traces: { exportConfig: { url: TRACES_URL } },
+    });
+    logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
+    await new Promise((r) => setTimeout(r, SCHEDULE_DELAY + 5));
+
+    // Assert
+    expect(fetchSpy.mock.calls.map((args) => args[0])).toEqual([LOGS_URL]);
+    expect(instrumentation.enable.mock.lastCall?.[0]?.exportUrls).toEqual([
+      LOGS_URL,
+      TRACES_URL,
+    ]);
+  });
+
   it('passes no export URL for a signal with custom processors and no exportConfig', () => {
     // Arrange
     const instrumentation = createFakeInstrumentation();
