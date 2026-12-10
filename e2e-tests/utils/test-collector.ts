@@ -26,12 +26,13 @@ export interface OtlpSpan {
   startTimeUnixNano: string;
   endTimeUnixNano: string;
   attributes: OtlpKeyValue[];
-  events: Array<{
+  events?: Array<{
     name: string;
     timeUnixNano: string;
     attributes: OtlpKeyValue[];
   }>;
-  status: { code: number; message?: string };
+  // The exporter omits proto3 default values, e.g. `code` for UNSET.
+  status: { code?: number; message?: string };
 }
 
 export interface OtlpLogRecord {

@@ -727,6 +727,35 @@ describe('XhrInstrumentation', () => {
       endSpanSpy.mockReset();
     });
 
+    it('should keep the span of a request that is sent again while in flight', async () => {
+      propagation.setGlobalPropagator(
+        new B3Propagator({ injectEncoding: B3InjectEncoding.MULTI_HEADER }),
+      );
+      onTestFinished(() => propagation.disable());
+      const requestHook = vi.fn<XhrRequestHookFunction>();
+      enableWithConfig({ requestHook });
+      const url = getUrlForPath('/api/get');
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', url);
+      const loaded = new Promise((resolve) => {
+        xhr.onloadend = resolve;
+      });
+      xhr.send();
+
+      expect(() => xhr.send()).toThrow(
+        expect.objectContaining({ name: 'InvalidStateError' }),
+      );
+      await loaded;
+
+      const span = await waitForSpan(url);
+      expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toEqual(200);
+      expect(requestHook).toHaveBeenCalledOnce();
+      expect(requestHook.mock.calls[0]?.[0].spanContext()).toEqual(
+        span.spanContext(),
+      );
+      expect(getXhrSpans()).toHaveLength(1);
+    });
+
     it('should create spans for requests with relative URLs', async () => {
       const url = '/api/get';
       const fullUrl = getUrlForPath(url);

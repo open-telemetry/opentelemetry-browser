@@ -6,7 +6,7 @@
  * 1. ES2022 API compliance (tsc on source)
  * 2. Web API baseline (eslint-plugin-baseline-js on compiled output)
  * 3. Package exports & integrity (sourcemaps, publint)
- * 4. Bundle size
+ * 4. Bundle size (gzipped, comments stripped)
  * 5. No node_modules in dist
  * 6. Module integrity (ESM-only, no require())
  */
@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import ts from 'typescript';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -225,11 +226,21 @@ function checkPackageExports(units) {
   return allPassed;
 }
 
-// NOTE: some packages may grow bigger than the instrumentations like
-// - instrumentation/utils: code shared by the instrumentations
+// Per-bucket budgets for shared code that outgrows the default.
 const MAX_SIZE_KB_BUCKETS = {
-  'instrumentation/utils': 6,
+  'instrumentation/utils': 4,
 };
+// Bundlers drop comments, so measure without them.
+function stripComments(source) {
+  return ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.ESNext,
+      removeComments: true,
+      target: ts.ScriptTarget.ESNext,
+    },
+  }).outputText;
+}
+
 function checkBundleSize(units) {
   logSection('4. Bundle Size');
   const MIN_SIZE_KB = 0.1;
@@ -243,8 +254,8 @@ function checkBundleSize(units) {
     let totalGzip = 0;
 
     for (const jsFilePath of jsFilePaths) {
-      const content = fs.readFileSync(jsFilePath);
-      totalRaw += content.length;
+      const content = stripComments(fs.readFileSync(jsFilePath, 'utf8'));
+      totalRaw += Buffer.byteLength(content);
       totalGzip += zlib.gzipSync(content).length;
     }
 
