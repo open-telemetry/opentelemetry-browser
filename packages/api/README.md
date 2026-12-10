@@ -124,11 +124,17 @@ startBrowserSdk({
 ## Use it with your own SDK
 
 Call `enable()` with your providers. Any dependency you leave out falls back to
-the global API. Only the first `enable()` uses the deps.
+the global API. Only the first `enable()` uses the deps. Pass the URLs your
+exporters send to in `exportUrls`, so an instrumentation that observes network
+requests skips the export requests.
 
 ```typescript
 const instrumentation = new DialogInstrumentation();
-instrumentation.enable({ loggerProvider, tracerProvider });
+instrumentation.enable({
+  loggerProvider,
+  tracerProvider,
+  exportUrls: ['https://collector.example.com/v1/logs'],
+});
 
 // Stops emitting. A later enable() starts again, unless disable() failed.
 instrumentation.disable();
