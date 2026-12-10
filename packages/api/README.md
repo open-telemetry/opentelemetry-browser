@@ -116,6 +116,7 @@ Pass it in `instrumentations`. The SDK calls `enable()` with its own providers.
 import { startBrowserSdk } from '@opentelemetry/browser-sdk';
 
 startBrowserSdk({
+  logs: { exportConfig: { url: 'https://collector.example.com/v1/logs' } },
   instrumentations: [new DialogInstrumentation()],
 });
 ```

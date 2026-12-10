@@ -55,8 +55,9 @@ describe('export requests and resource timing', () => {
 
   it("does not report the requests of the SDK's own exporters", async () => {
     const sdk: WebSdk = startBrowserSdk({
-      exportConfig: { url: 'http://localhost:4318' },
       batchProcessorConfig: { scheduledDelayMillis: 50 },
+      logs: { exportConfig: { url: LOGS_COLLECTOR_URL } },
+      traces: { exportConfig: { url: COLLECTOR_URL } },
       instrumentations: [createResourceTiming()],
     });
     shutdown = async () => {
