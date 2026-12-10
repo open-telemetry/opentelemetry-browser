@@ -99,9 +99,9 @@ export class DialogInstrumentation extends InstrumentationBase {
   through when it is false.
 - `_onEnable()` and `_onDisable()` run each time the instrumentation turns on or
   off. Add listeners in one and remove them in the other.
-- `this.tracer`, `this.logger` and `this.propagator` come from the deps passed
-  to the first `enable()`, or from the global API for a dep that is left out.
-  They throw until the first `enable()` succeeds.
+- `this.tracer`, `this.logger`, `this.propagator` and `this.exportUrls` come
+  from the deps passed to the first `enable()`, or from the global API for a dep
+  that is left out. They throw until the first `enable()` succeeds.
 - `_safeExecute()` logs a throw or a rejected promise. It does not pass them to
   the page.
 
@@ -126,7 +126,8 @@ startBrowserSdk({
 Call `enable()` with your providers. Any dependency you leave out falls back to
 the global API. Only the first `enable()` uses the deps. Pass the URLs your
 exporters send to in `exportUrls`, so an instrumentation that observes network
-requests skips the export requests.
+requests skips the export requests. They are compared as the browser reports
+them, so pass each one as `new URL(url).href`, without a fragment.
 
 ```typescript
 const instrumentation = new DialogInstrumentation();
