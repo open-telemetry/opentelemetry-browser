@@ -129,7 +129,10 @@ export class XhrInstrumentation extends InstrumentationBase<XhrInstrumentationCo
 
         // Instrument the method if the XHR was previously picked in `open`
         const xhrRecord = instrumentation._xhrSpanMap.get(this);
-        if (xhrRecord) {
+        // A record with a span is in flight: the browser throws an
+        // InvalidStateError for this `send`, which must not replace that span.
+        // https://xhr.spec.whatwg.org/#the-send()-method
+        if (xhrRecord && !xhrRecord.span) {
           try {
             const { method, url } = xhrRecord;
             const span = instrumentation._createSpan(url, method);
