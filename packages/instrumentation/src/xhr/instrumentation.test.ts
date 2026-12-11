@@ -20,6 +20,7 @@ import type {
 import {
   ATTR_ERROR_TYPE,
   ATTR_HTTP_REQUEST_METHOD,
+  ATTR_HTTP_REQUEST_METHOD_ORIGINAL,
   ATTR_HTTP_RESPONSE_STATUS_CODE,
   ATTR_SERVER_ADDRESS,
   ATTR_SERVER_PORT,
@@ -71,8 +72,7 @@ export const handlers = [
   http.post('/api/post', () => {
     return HttpResponse.json({ ok: true });
   }),
-  // MSW does not have a specific handler for query
-  http.all('/api/query', () => {
+  http.all('/api/method', () => {
     return HttpResponse.json({ ok: true });
   }),
   http.get('/api/error', () => {
@@ -575,6 +575,9 @@ describe('XhrInstrumentation', () => {
       expect(span.name).toBe('GET');
       expect(span.kind).toEqual(SpanKind.CLIENT);
       expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toEqual('GET');
+      expect(
+        span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL],
+      ).toBeUndefined();
       expect(span.attributes[ATTR_URL_FULL]).toEqual(url);
       expect(span.attributes[ATTR_SERVER_ADDRESS]).toEqual(VITEST_SERVER_NAME);
       expect(span.attributes[ATTR_SERVER_PORT]).toEqual(VITEST_SERVER_PORT);
@@ -587,7 +590,7 @@ describe('XhrInstrumentation', () => {
     it('should create spans for POST requests', async () => {
       const url = getUrlForPath('/api/post');
       const startTime = performance.now();
-      await doXhrRequest({ method: 'POST', url }).then((r) => r.json());
+      await doXhrRequest({ method: 'post', url }).then((r) => r.json());
 
       // Span is exported
       const span = await waitForSpan(url);
@@ -595,6 +598,7 @@ describe('XhrInstrumentation', () => {
       expect(span.name).toBe('POST');
       expect(span.kind).toEqual(SpanKind.CLIENT);
       expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toEqual('POST');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('post');
       expect(span.attributes[ATTR_URL_FULL]).toEqual(url);
       expect(span.attributes[ATTR_SERVER_ADDRESS]).toEqual(VITEST_SERVER_NAME);
       expect(span.attributes[ATTR_SERVER_PORT]).toEqual(VITEST_SERVER_PORT);
@@ -605,8 +609,67 @@ describe('XhrInstrumentation', () => {
       assertResourceRegistered({ span, url, startTime, endTime });
     });
 
+    it('should name the span HTTP for an unknown method', async () => {
+      const url = getUrlForPath('/api/method');
+      await doXhrRequest({ method: 'PROPFIND', url });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('HTTP');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('_OTHER');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe(
+        'PROPFIND',
+      );
+    });
+
+    it('should normalize lowercase known methods case-insensitively', async () => {
+      const url = getUrlForPath('/api/method');
+      await doXhrRequest({ method: 'patch', url });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('PATCH');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('PATCH');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('patch');
+    });
+
+    it('should use a configured method as the span name', async () => {
+      enableWithConfig({ knownMethods: ['PROPFIND'] });
+      const url = getUrlForPath('/api/method');
+      await doXhrRequest({ method: 'PROPFIND', url });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('PROPFIND');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('PROPFIND');
+      expect(
+        span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL],
+      ).toBeUndefined();
+    });
+
+    it('should match configured knownMethods case-insensitively', async () => {
+      enableWithConfig({ knownMethods: ['PROPFIND'] });
+      const url = getUrlForPath('/api/method');
+      await doXhrRequest({ method: 'propfind', url });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('PROPFIND');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('PROPFIND');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe(
+        'propfind',
+      );
+    });
+
+    it('should treat every method as unknown when the known list is empty', async () => {
+      enableWithConfig({ knownMethods: [] });
+      const url = getUrlForPath('/api/get');
+      await doXhrRequest({ method: 'GET', url });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('HTTP');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('_OTHER');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('GET');
+    });
+
     it('should create spans for QUERY requests', async () => {
-      const url = getUrlForPath('/api/query');
+      const url = getUrlForPath('/api/method');
       const startTime = performance.now();
       await doXhrRequest({ method: 'QUERY', url }).then((r) => r.json());
 
@@ -629,7 +692,7 @@ describe('XhrInstrumentation', () => {
       const endSpanSpy = vi.spyOn(instrumentation, '_endSpan');
 
       const firstUrl = getUrlForPath('/api/get');
-      const secondUrl = getUrlForPath('/api/query');
+      const secondUrl = getUrlForPath('/api/method');
       const response = await doXhrRequest({ method: 'GET', url: firstUrl });
       const request = response.request;
 

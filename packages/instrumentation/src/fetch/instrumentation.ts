@@ -20,6 +20,7 @@ import { isTracingSuppressed } from '../utils/isTracingSuppressed.ts';
 import { getNetworkContextRegistry } from '../utils/NetworkContextRegistry.ts';
 import {
   getFetchBodyLength,
+  getHttpClientSpanName,
   normalizeHttpRequestMethod,
 } from '../utils/request.ts';
 import { matchesUrl, parseUrl, serverPortFromUrl } from '../utils/url.ts';
@@ -257,11 +258,10 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
   ): Span {
     const attributes = {} as Attributes;
     const parsedUrl = parseUrl(url);
-    const origMethod = options.method;
-    const normMethod = normalizeHttpRequestMethod(options.method || 'GET');
+    const { knownMethods, sanitizeUrl } = this._config;
+    const origMethod = options.method ?? 'GET';
+    const normMethod = normalizeHttpRequestMethod(origMethod, knownMethods);
     const serverPort = serverPortFromUrl(parsedUrl);
-    const name = normMethod;
-    const { sanitizeUrl } = this._config;
 
     attributes[ATTR_HTTP_REQUEST_METHOD] = normMethod;
     attributes[ATTR_URL_FULL] = sanitizeUrl ? sanitizeUrl(url) : url;
@@ -269,11 +269,11 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
     if (serverPort) {
       attributes[ATTR_SERVER_PORT] = serverPort;
     }
-    if (origMethod && origMethod !== normMethod) {
+    if (origMethod !== normMethod) {
       attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL] = origMethod;
     }
 
-    return this.tracer.startSpan(name, {
+    return this.tracer.startSpan(getHttpClientSpanName(normMethod), {
       kind: SpanKind.CLIENT,
       attributes,
     });
