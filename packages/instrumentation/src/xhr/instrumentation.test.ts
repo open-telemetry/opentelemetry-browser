@@ -1165,6 +1165,27 @@ describe('XhrInstrumentation', () => {
         assertResourceRegistered({ span, url, startTime, endTime });
       });
 
+      it('should run after the instrumentation sets the status code, status and error type', async () => {
+        enableWithConfig({
+          applyCustomAttributesOnSpan: (span) => {
+            span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, 299);
+            span.setAttribute(ATTR_ERROR_TYPE, 'custom');
+            span.setStatus({ code: SpanStatusCode.ERROR, message: 'custom' });
+          },
+        });
+        const url = getUrlForPath('/api/error');
+        await doXhrRequest({ method: 'GET', url });
+
+        // Span is exported
+        const span = await waitForSpan(url);
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toEqual(299);
+        expect(span.status).toEqual({
+          code: SpanStatusCode.ERROR,
+          message: 'custom',
+        });
+        expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('custom');
+      });
+
       it('should be able to access to XHR object', async () => {
         enableWithConfig({
           applyCustomAttributesOnSpan: (span, xhr) => {

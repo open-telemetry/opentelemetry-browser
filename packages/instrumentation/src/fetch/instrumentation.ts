@@ -117,17 +117,19 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
           }
 
           function endSpanOnError(span: Span, error: FetchError) {
-            instrumentation._applyAttributesAfterFetch(span, options, error);
-            instrumentation._endSpan(span, {
+            instrumentation._addFinalSpanAttributes(span, {
               status: error.status,
               error: error.name || error.message,
               aborted: error.name === 'AbortError',
             });
+            instrumentation._applyAttributesAfterFetch(span, options, error);
+            instrumentation._endSpan(span);
           }
 
           function endSpanOnSuccess(span: Span, response: Response) {
+            instrumentation._addFinalSpanAttributes(span, response);
             instrumentation._applyAttributesAfterFetch(span, options, response);
-            instrumentation._endSpan(span, response);
+            instrumentation._endSpan(span);
           }
 
           function onSuccess(span: Span, response: Response): Response {
@@ -160,9 +162,10 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
                           'Failed to finalize span after body read',
                           e,
                         );
-                        instrumentation._endSpan(span, {
+                        instrumentation._addFinalSpanAttributes(span, {
                           status: response.status,
                         });
+                        instrumentation._endSpan(span);
                       }
                     },
                     (error) => {
@@ -177,9 +180,10 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
                           'Failed to end span after body read rejected',
                           e,
                         );
-                        instrumentation._endSpan(span, {
+                        instrumentation._addFinalSpanAttributes(span, {
                           status: response.status,
                         });
+                        instrumentation._endSpan(span);
                       }
                     },
                   );
@@ -194,7 +198,10 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
                 'Failed to read fetch response body',
                 error,
               );
-              instrumentation._endSpan(span, { status: response.status });
+              instrumentation._addFinalSpanAttributes(span, {
+                status: response.status,
+              });
+              instrumentation._endSpan(span);
             }
             return response;
           }
@@ -209,7 +216,8 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
                 'Failed to end span on fetch error',
                 e,
               );
-              instrumentation._endSpan(span, {});
+              instrumentation._addFinalSpanAttributes(span, {});
+              instrumentation._endSpan(span);
             }
             throw error;
           }
@@ -280,9 +288,10 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
   }
 
   /**
-   * Finish span, add attributes, etc.
+   * Adds the status code, span status and `error.type`. Runs before
+   * `applyCustomAttributesOnSpan` so values the hook writes replace them.
    */
-  private _endSpan(span: Span, response: FetchResponse) {
+  private _addFinalSpanAttributes(span: Span, response: FetchResponse) {
     if (response.status !== undefined) {
       span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, response.status);
     }
@@ -305,7 +314,12 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
         }
       }
     }
+  }
 
+  /**
+   * Finish span and register its resource context
+   */
+  private _endSpan(span: Span) {
     span.end();
 
     // Register the resource context for other instrumentations

@@ -681,15 +681,15 @@ new FetchInstrumentation({
 });
 ```
 
-| Option                         | Type                                                                                    | Default | Description                                                                                                                              |
-| ------------------------------ | --------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `ignoreUrls`                   | `Array<string \| RegExp>`                                                               | —       | List of URLs that we do not want its requests instrumented. You can use strings for a single match or regular expressions to match many. |
-| `propagateTraceHeaderCorsUrls` | `Array<string \| RegExp>`                                                               | —       | List of cross origin URLs to appens trace context headers. You can use strings for a single match or regular expressions to match many.  |
-| `knownMethods`                 | `readonly string[]`                                                                     | —       | Replaces the [default known methods][http-methods]. Matched case-insensitively; the matching entry is recorded, so use uppercase.        |
-| `measureRequestSize`           | `boolean`                                                                               | —       | Set it to `true` to add the request size as a Span attribute.                                                                            |
-| `sanitizeUrl`                  | `(url: string) => string`                                                               | —       | Returns the given URL with sensitive fields `REDACTED`.                                                                                  |
-| `requestHook`                  | `(span: Span, request: Request \| RequestInit) => void`                                 | —       | Function for adding Span attributes or request headers before the request starts and trace headers are injected.                         |
-| `applyCustomAttributesOnSpan`  | `(span: Span, request: Request \| RequestInit, result: Response \| FetchError) => void` | —       | Function that allows you to interact with the Span once the request is finished, before the Span ends.                                   |
+| Option                         | Type                                                                                    | Default | Description                                                                                                                                                                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ignoreUrls`                   | `Array<string \| RegExp>`                                                               | —       | List of URLs that we do not want its requests instrumented. You can use strings for a single match or regular expressions to match many.                                                                                                 |
+| `propagateTraceHeaderCorsUrls` | `Array<string \| RegExp>`                                                               | —       | List of cross origin URLs to appens trace context headers. You can use strings for a single match or regular expressions to match many.                                                                                                  |
+| `knownMethods`                 | `readonly string[]`                                                                     | —       | Replaces the [default known methods][http-methods]. Matched case-insensitively; the matching entry is recorded, so use uppercase.                                                                                                        |
+| `measureRequestSize`           | `boolean`                                                                               | —       | Set it to `true` to add the request size as a Span attribute.                                                                                                                                                                            |
+| `sanitizeUrl`                  | `(url: string) => string`                                                               | —       | Returns the given URL with sensitive fields `REDACTED`.                                                                                                                                                                                  |
+| `requestHook`                  | `(span: Span, request: Request \| RequestInit) => void`                                 | —       | Function for adding Span attributes or request headers before the request starts and trace headers are injected.                                                                                                                         |
+| `applyCustomAttributesOnSpan`  | `(span: Span, request: Request \| RequestInit, result: Response \| FetchError) => void` | —       | Function that allows you to interact with the Span once the request is finished, before the Span ends. Runs after the instrumentation sets `http.response.status_code`, the span status and `error.type`, so the hook can override them. |
 
 [http-methods]:
   https://opentelemetry.io/docs/specs/semconv/registry/attributes/http/#http-request-method
@@ -736,15 +736,15 @@ new XhrInstrumentation({
 });
 ```
 
-| Option                         | Type                                        | Default | Description                                                                                                                                       |
-| ------------------------------ | ------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ignoreUrls`                   | `Array<string \| RegExp>`                   | —       | List of URLs that we do not want its requests instrumented. You can use strings for a single match or regular expressions to match many.          |
-| `propagateTraceHeaderCorsUrls` | `Array<string \| RegExp>`                   | —       | List of cross origin URLs to appens trace context headers. You can use strings for a single match or regular expressions to match many.           |
-| `knownMethods`                 | `readonly string[]`                         | —       | Replaces the [default known methods][http-methods]. Matched case-insensitively; the matching entry is recorded, so use uppercase.                 |
-| `measureRequestSize`           | `boolean`                                   | —       | Set it to `true` to add the request size as a Span attribute.                                                                                     |
-| `sanitizeUrl`                  | `(url: string) => string`                   | —       | Returns the given URL with sensitive fields `REDACTED`.                                                                                           |
-| `requestHook`                  | `(span: Span, xhr: XMLHttpRequest) => void` | —       | Function for adding Span attributes or request headers via `xhr.setRequestHeader`. Called after `open`, before `send` and trace-header injection. |
-| `applyCustomAttributesOnSpan`  | `(span: Span, xhr: XMLHttpRequest) => void` | —       | Function that allows you to interact with the Span and completed XHR once the request is finished, before the Span ends.                          |
+| Option                         | Type                                        | Default | Description                                                                                                                                                                                                                                                |
+| ------------------------------ | ------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ignoreUrls`                   | `Array<string \| RegExp>`                   | —       | List of URLs that we do not want its requests instrumented. You can use strings for a single match or regular expressions to match many.                                                                                                                   |
+| `propagateTraceHeaderCorsUrls` | `Array<string \| RegExp>`                   | —       | List of cross origin URLs to appens trace context headers. You can use strings for a single match or regular expressions to match many.                                                                                                                    |
+| `knownMethods`                 | `readonly string[]`                         | —       | Replaces the [default known methods][http-methods]. Matched case-insensitively; the matching entry is recorded, so use uppercase.                                                                                                                          |
+| `measureRequestSize`           | `boolean`                                   | —       | Set it to `true` to add the request size as a Span attribute.                                                                                                                                                                                              |
+| `sanitizeUrl`                  | `(url: string) => string`                   | —       | Returns the given URL with sensitive fields `REDACTED`.                                                                                                                                                                                                    |
+| `requestHook`                  | `(span: Span, xhr: XMLHttpRequest) => void` | —       | Function for adding Span attributes or request headers via `xhr.setRequestHeader`. Called after `open`, before `send` and trace-header injection.                                                                                                          |
+| `applyCustomAttributesOnSpan`  | `(span: Span, xhr: XMLHttpRequest) => void` | —       | Function that allows you to interact with the Span and completed XHR once the request is finished, before the Span ends. Runs after the instrumentation sets `http.response.status_code`, the span status and `error.type`, so the hook can override them. |
 
 #### Sharing fetch and XHR hooks
 
@@ -757,7 +757,9 @@ response information from the `XMLHttpRequest` itself.
 Hooks run synchronously. Errors thrown by either hook are caught and reported
 through the instrumentation's diagnostic logger without interrupting the request
 or preventing the Span from ending. Ignored requests and disabled
-instrumentations do not invoke hooks.
+instrumentations do not invoke hooks. In both instrumentations
+`applyCustomAttributesOnSpan` runs after `http.response.status_code`, the span
+status and `error.type` are set, so values the hook writes replace theirs.
 
 **Note:** For `fetch(url, init)`, the example below changes the caller's
 `init.headers`. These changes persist if `init` is reused; pass a fresh `init`
