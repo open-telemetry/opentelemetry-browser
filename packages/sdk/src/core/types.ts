@@ -24,20 +24,34 @@ import type {
 } from '@opentelemetry/sdk-trace';
 
 /**
- * Export configuration. Can be used globally or per signal
+ * Export configuration of a signal.
  */
 export interface ExportConfig {
   /**
-   * URL to send the data. For signal specific exports you might need to
-   * specify the signal path like `/v1/traces`. Default values depend on where
-   * this config is defined:
-   * - globally: the default is http://localhost:4318
-   * - logs: the default is http://localhost:4318/v1/logs
-   * - traces: the default is http://localhost:4318/v1/traces
+   * The full URL to send the signal's data to, used as is, for example
+   * `https://collector.example.com/v1/traces`. Without it, the SDK adds no
+   * OTLP exporter for the signal.
+   *
+   * @defaultValue undefined
    */
   url?: string;
   /**
    * Headers to be sent in each export request.
+   *
+   * @defaultValue undefined
+   */
+  headers?: Record<string, string>;
+}
+
+/**
+ * Export configuration shared by all signals in `startBrowserSdk`. Each signal
+ * sets its own URL in its `exportConfig`.
+ */
+export interface RootExportConfig {
+  /**
+   * Headers sent with every signal's export requests. When a signal's
+   * `exportConfig.headers` sets the same header name, in any case, the
+   * signal's value is used.
    *
    * @defaultValue undefined
    */
@@ -181,11 +195,10 @@ export type RootConfig = CommonConfig & {
    */
   batchProcessorConfig?: BatchProcessorConfig;
   /**
-   * Configuration for exporters. If defined it will be applied to the
-   * exporters of the `BatchSpanProcessor` and `BatchLogRecordProcessor`
-   * unless signal specific configuration is set for the signal.
+   * Export configuration shared by all signals. Set each signal's URL in
+   * `logs.exportConfig.url` and `traces.exportConfig.url`.
    */
-  exportConfig?: ExportConfig;
+  exportConfig?: RootExportConfig;
   // TODO: to be discussed in Browser SIG
   // Basic options that could translate to more complex ones
   // in specific signals like

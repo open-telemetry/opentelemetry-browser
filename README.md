@@ -194,6 +194,7 @@ For more information about the maintainer role, see the
 ### Approvers
 
 - [Aditya Reddy](https://github.com/adityareddy-dev), Independent
+- [Hector Hernandez](https://github.com/hectorhdzg), Microsoft
 - [Maxime Quentin](https://github.com/mquentin), Datadog
 
 For more information about the approver role, see the
