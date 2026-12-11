@@ -53,7 +53,7 @@ gaps.
 | `WebTracerProvider` startup                                                 | Optional `startBrowserSdk()` / `quickStartBrowserSdk()` or signal-specific startup | These are initialization functions, not renamed provider classes. Existing compatible providers can stay. Add a logger provider and logs pipeline for event instrumentations; avoid a second global provider for the same signal.               |
 | Resource service attributes and SDK configuration                           | `serviceName`, `serviceVersion`, `resourceAttributes`, signal options              | Transfer sampler, limits and processors into `traces`. Custom `processors` replace default OTLP processing; explicit signal `exportConfig` also adds OTLP. See [SDK setup](#sdk-setup).                                                         |
 | Zone context manager and existing propagators                               | Synchronous default context manager; W3C Trace Context and Baggage defaults        | Keep needed Zone dependencies and pass `traces.contextManager` / `traces.propagators`. Verify async parentage, the default does not carry arbitrary async context.                                                                              |
-| Exporter endpoints behind a path prefix                                     | Full signal URLs in `logs.exportConfig` / `traces.exportConfig`                    | Use full URLs to retain prefixes. Quick-start and root `exportConfig.url` replace the path with `/v1/logs` and `/v1/traces`; exclude telemetry traffic and check `invalidConfig`.                                                               |
+| Exporter endpoints behind a path prefix                                     | Full signal URLs in `logs.exportConfig` / `traces.exportConfig`                    | Signal URLs are used as is. `quickStartBrowserSdk({ exportBaseUrl })` appends `v1/logs` and `v1/traces` to the base path, keeping a prefix and query. Exclude telemetry traffic and check `invalidConfig`.                                      |
 | Existing metrics SDK                                                        | No metrics provider in Browser SDK                                                 | Keep independently configured metrics.                                                                                                                                                                                                          |
 | `@opentelemetry/web-common` session utilities                               | `@opentelemetry/browser-sdk/session`                                               | Move supported session API imports. Old network-timing and DOM utilities are not re-exported; see [session management](./session-management.md).                                                                                                |
 | `@opentelemetry/opentelemetry-browser-detector`                             | `browserDetector` from `@opentelemetry/browser-sdk/browser-detector`               | Replace the import. See [browser resource detection](../packages/sdk/README.md#browser-resource-detection).                                                                                                                                     |
@@ -160,7 +160,10 @@ Check whether a status exists in custom hooks instead of treating every failure
 as status `0`. The new fetch instrumentation also preserves caller-owned
 `RequestInit` headers during trace-header injection; do not depend on those
 headers being modified in place. This does not imply every `Request` object is
-immutable during instrumentation.
+immutable during instrumentation. Both instrumentations pass a `Headers`
+instance to the propagator as the carrier. The legacy XHR package passed a plain
+object, so a propagator that reads the carrier must use `Headers.get` instead of
+property access.
 
 URL redaction is not enabled by default. A fetch or XHR `sanitizeUrl` callback
 also does not sanitize separately emitted resource-timing or navigation-timing
@@ -378,9 +381,10 @@ if (sdk.invalidConfig) {
 
 Start instrumentation early in the browser entry point. Replace the endpoint
 URLs and exclude your own telemetry traffic from network and resource-timing
-capture. For a Collector behind a path prefix, pass full signal URLs as above.
-The shorthand `quickStartBrowserSdk({ exportUrl, ... })` and root
-`exportConfig.url` derive `/v1/logs` and `/v1/traces` by replacing the URL path.
+capture. Signal URLs are used as is, so a Collector behind a path prefix works
+with full signal URLs as above. The `exportBaseUrl` of `quickStartBrowserSdk`
+appends `v1/logs` and `v1/traces` to the base URL's path, keeping any prefix and
+query.
 
 When transferring an existing configuration, review these settings:
 
