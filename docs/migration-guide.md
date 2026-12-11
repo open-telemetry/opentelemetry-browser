@@ -160,7 +160,10 @@ Check whether a status exists in custom hooks instead of treating every failure
 as status `0`. The new fetch instrumentation also preserves caller-owned
 `RequestInit` headers during trace-header injection; do not depend on those
 headers being modified in place. This does not imply every `Request` object is
-immutable during instrumentation.
+immutable during instrumentation. Both instrumentations pass a `Headers`
+instance to the propagator as the carrier. The legacy XHR package passed a plain
+object, so a propagator that reads the carrier must use `Headers.get` instead of
+property access.
 
 URL redaction is not enabled by default. A fetch or XHR `sanitizeUrl` callback
 also does not sanitize separately emitted resource-timing or navigation-timing

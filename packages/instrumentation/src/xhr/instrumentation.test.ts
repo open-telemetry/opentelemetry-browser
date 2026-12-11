@@ -1454,6 +1454,31 @@ describe('XhrInstrumentation', () => {
           expect(headers['x-test']).toEqual('1');
           expect(headers[X_B3_TRACE_ID]).toBeUndefined();
         });
+
+        it('injects into a Headers carrier and sets each entry on the request', async () => {
+          const carriers: unknown[] = [];
+          const fake: TextMapPropagator = {
+            inject: (_ctx, carrier, setter) => {
+              carriers.push(carrier);
+              setter?.set(carrier, 'x-test', '1');
+              setter?.set(carrier, 'x-other', '2');
+            },
+            extract: (ctx) => ctx,
+            fields: () => ['x-test', 'x-other'],
+          };
+          instrumentation?.disable();
+          instrumentation = new XhrInstrumentation();
+          enableForTest(instrumentation, { propagator: fake });
+
+          const url = getUrlForPath('/api/echo-headers.json');
+          const response = await doXhrRequest({ method: 'GET', url });
+          const headers = await assertPropagationHeaders(response);
+
+          expect(carriers).toHaveLength(1);
+          expect(carriers[0]).toBeInstanceOf(Headers);
+          expect(headers['x-test']).toEqual('1');
+          expect(headers['x-other']).toEqual('2');
+        });
       });
 
       describe('with global propagator', () => {
