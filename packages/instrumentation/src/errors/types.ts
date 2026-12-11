@@ -5,8 +5,23 @@
 
 import type { Attributes } from '@opentelemetry/api';
 
+/**
+ * A thrown value or rejection reason with a string `message`, such as an
+ * `Error`, an error from another realm, or a plain object. Only `message` is
+ * checked, so `name` and `stack` can hold any value.
+ */
+export interface ErrorLike {
+  message: string;
+  name?: unknown;
+  stack?: unknown;
+}
+
+/**
+ * `error` is the thrown value or rejection reason itself when it is
+ * `ErrorLike`, and a string otherwise.
+ */
 export type ApplyCustomAttributesFunction = (
-  error: Error | string,
+  error: ErrorLike | string,
   originalError: unknown,
 ) => Attributes;
 
