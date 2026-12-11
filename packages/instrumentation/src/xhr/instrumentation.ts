@@ -19,6 +19,7 @@ import { version } from '../../package.json' with { type: 'json' };
 import { isTracingSuppressed } from '../utils/isTracingSuppressed.ts';
 import { getNetworkContextRegistry } from '../utils/NetworkContextRegistry.ts';
 import {
+  getHttpClientSpanName,
   getXHRBodyLength,
   normalizeHttpRequestMethod,
 } from '../utils/request.ts';
@@ -183,11 +184,10 @@ export class XhrInstrumentation extends InstrumentationBase<XhrInstrumentationCo
   /**
    * Creates a new span when method "send" is called
    */
-  private _createSpan(url: URL, method: string): Span {
-    const origMethod = method;
-    const normMethod = normalizeHttpRequestMethod(method);
+  private _createSpan(url: URL, origMethod: string): Span {
+    const { knownMethods, sanitizeUrl } = this._config;
+    const normMethod = normalizeHttpRequestMethod(origMethod, knownMethods);
     const attributes = {} as Attributes;
-    const { sanitizeUrl } = this._config;
 
     attributes[ATTR_HTTP_REQUEST_METHOD] = normMethod;
     if (normMethod !== origMethod) {
@@ -200,7 +200,7 @@ export class XhrInstrumentation extends InstrumentationBase<XhrInstrumentationCo
       attributes[ATTR_SERVER_PORT] = serverPort;
     }
 
-    return this.tracer.startSpan(normMethod, {
+    return this.tracer.startSpan(getHttpClientSpanName(normMethod), {
       kind: SpanKind.CLIENT,
       attributes,
     });
@@ -291,11 +291,16 @@ export class XhrInstrumentation extends InstrumentationBase<XhrInstrumentationCo
     const shouldPropagate = sameOrigin || matchesUrl(url.href, urlsToPropagate);
 
     if (shouldPropagate) {
-      this.propagator.inject(ctx, xhr, {
-        set: (x, k, v) => {
-          x.setRequestHeader(k, typeof v === 'string' ? v : String(v));
-        },
+      // The carrier is a `Headers`, as for fetch, so the propagator sees the
+      // same carrier for both and can read back what it set: an
+      // XMLHttpRequest exposes none of its request headers.
+      const headers = new Headers();
+      this.propagator.inject(ctx, headers, {
+        set: (h, k, v) => h.set(k, typeof v === 'string' ? v : String(v)),
       });
+      for (const [name, value] of headers) {
+        xhr.setRequestHeader(name, value);
+      }
     } else if (this.propagator.fields().length > 0) {
       // Not calling inject: propagators may have side effects for headers that are never sent.
       this._diag.debug('headers inject skipped due to CORS policy');
