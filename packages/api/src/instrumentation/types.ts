@@ -16,9 +16,9 @@ import type {
  * its globals still sends data to the SDK's providers later. The first
  * `enable()` locks the dependencies for the life of the instance.
  *
- * A new field must be optional, have a fallback when it is missing, and apply
- * to every instrumentation. An instrumentation's own dependencies belong in its
- * constructor.
+ * A new field must be optional, have a fallback when it is missing, and be
+ * meaningful for any instrumentation, not for one. An instrumentation's own
+ * dependencies belong in its constructor.
  */
 export interface InstrumentationDeps {
   /** Used for spans. The default is the global tracer provider. */
@@ -27,6 +27,13 @@ export interface InstrumentationDeps {
   readonly loggerProvider?: LoggerProvider;
   /** Used to inject and extract trace context. The default is the global propagation API. */
   readonly propagator?: TextMapPropagator;
+  /**
+   * The URLs the SDK's own exporters send to, as `URL.href` strings. An
+   * instrumentation that observes network requests skips requests to these
+   * URLs, so an export does not produce telemetry that is exported in turn.
+   * The default is none.
+   */
+  readonly exportUrls?: readonly string[];
 }
 
 /**

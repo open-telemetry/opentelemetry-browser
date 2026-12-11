@@ -270,6 +270,9 @@ the browser (scripts, stylesheets, images, fonts, XHR/fetch requests, etc.).
 - Captures historical resources loaded before instrumentation was enabled via
   buffered mode
 - Flushes pending entries on visibility change to prevent data loss
+- Skips the export requests of the exporters the Browser SDK creates, and of the
+  `exportUrls` passed to `enable()` with your own SDK. Add the URLs of other
+  exporters, such as one in a custom processor, to `ignoreUrls`
 
 #### Configuration
 
@@ -289,12 +292,14 @@ new ResourceTimingInstrumentation({
 });
 ```
 
-| Option                 | Type     | Default | Description                                                               |
-| ---------------------- | -------- | ------- | ------------------------------------------------------------------------- |
-| `batchSize`            | `number` | `50`    | Number of resources to process per batch.                                 |
-| `forceProcessingAfter` | `number` | `1000`  | Maximum time (ms) to wait for an idle callback before forcing processing. |
-| `maxProcessingTime`    | `number` | `50`    | Maximum time (ms) to spend processing resources per idle callback.        |
-| `maxQueueSize`         | `number` | `1000`  | Maximum number of resources to queue before forcing immediate flush.      |
+| Option                 | Type                      | Default | Description                                                                                                                                                              |
+| ---------------------- | ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `batchSize`            | `number`                  | `50`    | Number of resources to process per batch.                                                                                                                                |
+| `forceProcessingAfter` | `number`                  | `1000`  | Maximum time (ms) to wait for an idle callback before forcing processing.                                                                                                |
+| `maxProcessingTime`    | `number`                  | `50`    | Maximum time (ms) to spend processing resources per idle callback.                                                                                                       |
+| `maxQueueSize`         | `number`                  | `1000`  | Maximum number of resources to queue before forcing immediate flush.                                                                                                     |
+| `initiatorTypes`       | `string[]`                | —       | Only capture entries with one of these initiator types, such as `fetch` or `script`. Default: all.                                                                       |
+| `ignoreUrls`           | `Array<string \| RegExp>` | —       | URLs whose entries are not captured. The SDK's own export URLs are always skipped; add the URLs of exporters the SDK does not create, such as one in a custom processor. |
 
 #### Captured Data
 
@@ -842,11 +847,12 @@ Each instrumentation has three methods: `enable()`, `disable()` and
 
 The dependencies are:
 
-| Dependency       | Used for                           | Default                    |
-| ---------------- | ---------------------------------- | -------------------------- |
-| `tracerProvider` | Spans                              | The global tracer provider |
-| `loggerProvider` | Log records (events)               | The global logger provider |
-| `propagator`     | Trace context in outgoing requests | The global propagation API |
+| Dependency       | Used for                               | Default                    |
+| ---------------- | -------------------------------------- | -------------------------- |
+| `tracerProvider` | Spans                                  | The global tracer provider |
+| `loggerProvider` | Log records (events)                   | The global logger provider |
+| `propagator`     | Trace context in outgoing requests     | The global propagation API |
+| `exportUrls`     | Skipping the SDK's own export requests | None                       |
 
 ```typescript
 import { ErrorsInstrumentation } from '@opentelemetry/browser-instrumentation/experimental/errors';
@@ -893,8 +899,8 @@ instrumentations in `opentelemetry-js` and `opentelemetry-js-contrib`:
 
 - Creating an instrumentation does not enable it. Call `enable()`, or pass it to
   the Browser SDK.
-- Providers and the propagator are passed once, to the first `enable()`. There
-  are no setters for them.
+- The dependencies are passed once, to the first `enable()`. There are no
+  setters for them.
 - `disable()` does not unpatch browser APIs.
 - The config is set once, in the constructor. There is no `enabled` config
   option.
@@ -944,12 +950,14 @@ call `enable()` or `disable()`.
 From the first `enable()`, use `this.tracer`, `this.logger` and
 `this.propagator`. They come from the locked dependencies. Use `this.propagator`
 instead of the global `propagation` API, so a second SDK on the page can inject
-its own trace context.
+its own trace context. An instrumentation that observes network requests skips
+requests to `this.exportUrls`, so the SDK's own exports do not cause more
+telemetry.
 
 Take the instrumentation's own dependencies, such as a store, in the
-constructor. Only `tracerProvider`, `loggerProvider` and `propagator` go through
-`enable()`. They cannot be constructor arguments, because `startBrowserSdk`
-creates them after you construct the instrumentation.
+constructor. Only `tracerProvider`, `loggerProvider`, `propagator` and
+`exportUrls` go through `enable()`. They cannot be constructor arguments,
+because `startBrowserSdk` creates them after you construct the instrumentation.
 
 There is `_wrap()` but no unwrap. Patches are never removed, because other code
 may have wrapped on top of ours. So a patch must check `isEnabled()`, and pass

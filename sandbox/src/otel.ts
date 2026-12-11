@@ -156,11 +156,9 @@ export async function initOtel(
       new DocumentLoadInstrumentation(),
       new FetchInstrumentation({
         propagateTraceHeaderCorsUrls: [/.*/],
-        ignoreUrls: [config.tracesUrl, config.logsUrl],
       }),
       new XhrInstrumentation({
         propagateTraceHeaderCorsUrls: [/.*/],
-        ignoreUrls: [config.tracesUrl, config.logsUrl],
       }),
       // Event-based
       new ConsoleInstrumentation(),
@@ -169,9 +167,7 @@ export async function initOtel(
       new LongAnimationFrameInstrumentation(),
       new NavigationInstrumentation(),
       new NavigationTimingInstrumentation(),
-      new ResourceTimingInstrumentation({
-        ignoreUrls: [config.tracesUrl, config.logsUrl],
-      }),
+      new ResourceTimingInstrumentation(),
       new UserActionInstrumentation(),
       new WebVitalsInstrumentation({
         includeRawAttribution: true,
