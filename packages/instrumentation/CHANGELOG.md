@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.15.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.14.0...browser-instrumentation-v0.15.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **instrumentation:** run applyCustomAttributesOnSpan after the fetch span status is set ([#604](https://github.com/open-telemetry/opentelemetry-browser/issues/604))
+
+### Features
+
+* **instrumentation:** name unknown HTTP method spans HTTP and add knownMethods ([#587](https://github.com/open-telemetry/opentelemetry-browser/issues/587)) ([f660260](https://github.com/open-telemetry/opentelemetry-browser/commit/f6602607abf203b9b23e7b132123cad80f2a31f6))
+
+
+### Bug Fixes
+
+* **instrumentation:** run applyCustomAttributesOnSpan after the fetch span status is set ([#604](https://github.com/open-telemetry/opentelemetry-browser/issues/604)) ([31aa3bc](https://github.com/open-telemetry/opentelemetry-browser/commit/31aa3bcc69fc2016caf5a4736e1da79c105463cf))
+* **xhr:** inject trace headers into a Headers carrier before setting them on the request ([#609](https://github.com/open-telemetry/opentelemetry-browser/issues/609)) ([0360f3e](https://github.com/open-telemetry/opentelemetry-browser/commit/0360f3e0f5b193a7d7398db17037758cc736ff09))
+
 ## [0.14.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.13.1...browser-instrumentation-v0.14.0) (2026-12-10)
 
 
