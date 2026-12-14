@@ -102,7 +102,10 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
           const createdSpan = instrumentation._createSpan(url, options);
           trucatedSpan = createdSpan;
           if (instrConfig.measureRequestSize) {
-            getFetchBodyLength(...args)
+            const argsToMeasure: Parameters<typeof fetch> =
+              options instanceof Request ? [options] : args;
+
+            getFetchBodyLength(...argsToMeasure)
               .then((bodyLength) => {
                 if (typeof bodyLength === 'number') {
                   createdSpan.setAttribute(
