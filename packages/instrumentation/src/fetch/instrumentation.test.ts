@@ -1001,7 +1001,9 @@ describe('FetchInstrumentation', () => {
         it('should measure the body size with a Request and an init object', async () => {
           const body = 'body_content';
           const url = getUrlForPath('/api/post');
-          await fetch(new Request(url, { method: 'post', body }), {}).then((r) => r.json());
+          await fetch(new Request(url, { method: 'post', body }), {}).then(
+            (r) => r.json(),
+          );
 
           const span = await waitForSpan(url);
           expect(span.attributes[ATTR_HTTP_REQUEST_BODY_SIZE]).toEqual(
@@ -1012,10 +1014,14 @@ describe('FetchInstrumentation', () => {
         it('should measure the body size of the init object when it overrides the Request body', async () => {
           const body = 'body_content';
           const url = getUrlForPath('/api/post');
-          await fetch(new Request(url, { method: 'post', body: 'request' }), { body }).then((r) => r.json());
+          await fetch(new Request(url, { method: 'post', body: 'request' }), {
+            body,
+          }).then((r) => r.json());
 
           const span = await waitForSpan(url);
-          expect(span.attributes[ATTR_HTTP_REQUEST_BODY_SIZE]).toEqual(body.length);
+          expect(span.attributes[ATTR_HTTP_REQUEST_BODY_SIZE]).toEqual(
+            body.length,
+          );
         });
       });
     });
