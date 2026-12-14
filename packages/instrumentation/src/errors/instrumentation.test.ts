@@ -15,6 +15,7 @@ import {
   beforeEach,
   describe,
   expect,
+  expectTypeOf,
   it,
   vi,
 } from 'vitest';
@@ -526,6 +527,30 @@ describe('ErrorsInstrumentation', () => {
       expect(hook.mock.calls[0]?.[1]).toBe(error);
     });
 
+    it('should pass an Error-like object with non-string name and stack to the hook', () => {
+      const error = { message: 'fixture', name: 7, stack: 42 };
+      const hook = vi.fn<ApplyCustomAttributesFunction>((error) => {
+        if (typeof error === 'string') {
+          return {};
+        }
+        expectTypeOf(error.name).toBeUnknown();
+        return {
+          'app.error.name':
+            typeof error.name === 'string' ? error.name : 'unknown',
+        };
+      });
+      instrumentation = new ErrorsInstrumentation({
+        applyCustomAttributes: hook,
+      });
+      enableForTest(instrumentation);
+
+      dispatchUnhandledRejection(error);
+
+      expect(hook.mock.calls[0]?.[0]).toBe(error);
+      expect(hook.mock.calls[0]?.[1]).toBe(error);
+      expect(getErrorLogs()[0]?.attributes['app.error.name']).toBe('unknown');
+    });
+
     it.each([null, undefined])(
       'should preserve the original %s on the event-message fallback path',
       (original) => {
@@ -545,9 +570,9 @@ describe('ErrorsInstrumentation', () => {
       instrumentation = new ErrorsInstrumentation({
         applyCustomAttributes: (error) => ({
           'app.custom.exception':
-            error instanceof Error
-              ? error.message.toLocaleUpperCase()
-              : error.toLocaleUpperCase(),
+            typeof error === 'string'
+              ? error.toLocaleUpperCase()
+              : error.message.toLocaleUpperCase(),
         }),
       });
       enableForTest(instrumentation);
