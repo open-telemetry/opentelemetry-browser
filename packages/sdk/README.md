@@ -67,8 +67,8 @@ by the SDK and the instrumentations. Loading the SDK after some library has
 pacthed Browser's API may affect the behavior of the internal components, like
 exporters, and instrumentations in unexpected ways.
 
-This example shows how to setup the SDK exporting logs and traces to a specific
-OTLP endpoint URL with a couple of customized headers.
+This example shows how to setup the SDK exporting logs and traces to an OTLP
+collector with a couple of customized headers.
 
 ```javascript
 import { quickStartBrowserSdk } from '@opentelemetry/browser-sdk';
@@ -81,8 +81,9 @@ const sdk = quickStartBrowserSdk({
   serviceName: 'my-service',
   // Optional - version of the service. Default value is undefined
   serviceVersion: '1.0',
-  // Required - URL of the collector that will accept the export requests
-  exportUrl: 'https://collector.mycompany.com',
+  // Required - base URL of the collector. Logs are sent to `<base>/v1/logs` and
+  // traces to `<base>/v1/traces`, keeping any path and query of the base URL
+  exportBaseUrl: 'https://collector.mycompany.com',
   // Optional - Headers to be added in each export request for all signals
   exportHeaders: { foo: 'bar' },
 });
@@ -109,21 +110,26 @@ const sdk = startBrowserSdk({
   resourceAttributes: {
     'browser.has_speech_recognition': typeof SpeechRecognition === 'function',
   },
-  // Optional - configuration for HTTP exporter. Default is no OTLP exporter; use `processors` or set this object.
+  // Optional - headers sent with the export requests of every signal
   exportConfig: {
-    url: 'https://collector.mycompany.com',
     headers: { foo: 'bar' },
   },
   // Optional - list of instrumentations to enable when the SDK starts
   instrumentations: [
     new FetchInstrumentation({ propagateTraceHeaderCorsUrls: [/.*/] }),
   ],
-  // Optional - logs signal configuration. Default empty empty. See below for more options
+  // Optional - logs signal configuration. Without it, logs do not start; at
+  // least one signal is required. Set an export URL or `processors`, or the SDK
+  // does not start. See below for more options
   logs: {
+    exportConfig: { url: 'https://collector.mycompany.com/v1/logs' },
     logRecordLimits: { attributeCountLimit: 128 },
   },
-  // Optional - traces signal configuration. Default empty empty. See below for more options
+  // Optional - traces signal configuration. Without it, traces do not start.
+  // Set an export URL or `processors`, or the SDK does not start. See below for
+  // more options
   traces: {
+    exportConfig: { url: 'https://collector.mycompany.com/v1/traces' },
     spanLimits: { attributeCountLimit: 128 },
   },
 });
@@ -258,7 +264,7 @@ import { FetchInstrumentation } from '@opentelemetry/browser-instrumentation/exp
 import { quickStartBrowserSdk } from '@opentelemetry/browser-sdk';
 
 const sdk = quickStartBrowserSdk({
-  exportUrl: 'https://collector.mycompany.com',
+  exportBaseUrl: 'https://collector.mycompany.com',
   instrumentations: [
     new FetchInstrumentation({ propagateTraceHeaderCorsUrls: [/.*/] }),
   ],
@@ -277,6 +283,9 @@ To wait for user consent, start the SDK with `enabled: false`. Then call
 ```javascript
 const sdk = startBrowserSdk({
   enabled: false,
+  traces: {
+    exportConfig: { url: 'https://collector.mycompany.com/v1/traces' },
+  },
   instrumentations: [new FetchInstrumentation()],
 });
 
@@ -303,6 +312,9 @@ import { browserDetector } from '@opentelemetry/browser-sdk/browser-detector';
 const sdk = startBrowserSdk({
   serviceName: 'my-app',
   resourceDetectors: [browserDetector],
+  traces: {
+    exportConfig: { url: 'https://collector.mycompany.com/v1/traces' },
+  },
 });
 ```
 
@@ -330,6 +342,7 @@ startBrowserSdk({
   serviceName: 'my-serivce',
   logs: {
     // there is no need to specify `serviceName` here
+    exportConfig: { url: 'https://collector.mycompany.com/v1/logs' },
   },
 });
 ```
@@ -355,6 +368,9 @@ other SDK, fetch and XHR spans have no parent.
 ```javascript
 startBrowserSdk({
   setGlobals: false,
+  traces: {
+    exportConfig: { url: 'https://collector.mycompany.com/v1/traces' },
+  },
   instrumentations: [new FetchInstrumentation()],
 });
 ```
@@ -421,7 +437,8 @@ signal configuration the later wins.
 Object containing configuraiton options for the HTTP log record exporter. These
 options are:
 
-- `url`: Target to which the exporter is going to send logs.
+- `url`: The full URL to send logs to, used as is, for example
+  `https://collector.mycompany.com/v1/logs`.
 - `headers`: Key-value pairs to be used as headers associated with HTTP
   requests.
 
@@ -429,15 +446,18 @@ Note: this option is required if you want the SDK to handle HTTP LogRecord
 exports. If it is not set, configure `processors` to export to a collector
 endpoint. See [processors](#processors).
 
-Note: you can pass this option to `startBrowserSdk` if you want to apply the
-same to all signals. If the option is defined at the top level and within the
-signal configuration the later wins.
+Note: `startBrowserSdk` also takes `exportConfig.headers` at the top level, sent
+with the export requests of every signal. When the signal sets a header with the
+same name, in any case, the signal's value is used. The top level takes no
+`url`.
 
 Note: an invalid `url` stops the whole browser SDK from starting, including the
 other signals and any `processors` they define. It logs a `diag.error` and
 returns a no-op SDK (with `invalidConfig: true`, so callers can detect it)
 instead of starting and silently dropping the telemetry it cannot export. The
-`url` must be an absolute `http` or `https` URL.
+`url` must be an absolute `http` or `https` URL. A `logs` configuration with
+neither `url` nor `processors` stops the SDK the same way, unless `logLevel` is
+`DEBUG` or louder, which adds the console exporter.
 
 #### logRecordLimits
 
@@ -479,7 +499,8 @@ same to all signals. If the option is defined at the top level and within the
 Object containing configuraiton options for the HTTP span exporter. These
 options are:
 
-- `url`: Target to which the exporter is going to send traces.
+- `url`: The full URL to send spans to, used as is, for example
+  `https://collector.mycompany.com/v1/traces`.
 - `headers`: Key-value pairs to be used as headers associated with HTTP
   requests.
 
@@ -487,13 +508,17 @@ Note: this option is required if you want the SDK to handle HTTP Span exports.
 If it is not set, configure `processors` to export to a collector endpoint. See
 [processors](#processors).
 
-Note: you can pass this option to `startBrowserSdk` if you want to apply the
-same to all signals. If the option is defined at the top level and within the
-`traces` signal configuration the later wins.
+Note: `startBrowserSdk` also takes `exportConfig.headers` at the top level, sent
+with the export requests of every signal. When the signal sets a header with the
+same name, in any case, the signal's value is used. The top level takes no
+`url`.
 
 Note: an invalid `url` stops the SDK from starting — it logs a `diag.error` and
 returns a no-op SDK (with `invalidConfig: true`, so callers can detect it)
-instead of starting and silently dropping the telemetry it cannot export.
+instead of starting and silently dropping the telemetry it cannot export. A
+`traces` configuration with neither `url` nor `processors` stops the SDK the
+same way, unless `logLevel` is `DEBUG` or louder, which adds the console
+exporter.
 
 #### spanLimits
 
