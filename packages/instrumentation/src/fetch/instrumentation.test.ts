@@ -495,6 +495,118 @@ describe('FetchInstrumentation', () => {
       injectSpy.mockReset();
     });
 
+    describe('when the wrapped fetch or the instrumentation throws', () => {
+      // Native fetch never throws synchronously or returns a non-promise, but
+      // a wrapper installed before ours (or a mock) can.
+      const useWrappedFetch = (
+        wrapped: typeof fetch,
+        config?: FetchInstrumentationConfig,
+      ) => {
+        globalThis.fetch = wrapped;
+        onTestFinished(() => {
+          globalThis.fetch = originalFetchFunction;
+        });
+        enableWithConfig(config);
+      };
+
+      it('should call a synchronously throwing fetch once and rethrow its error', async () => {
+        const error = new TypeError('sync boom');
+        const wrapped = vi.fn<typeof fetch>(() => {
+          throw error;
+        });
+        const applyCustomAttributesOnSpan = vi.fn();
+        useWrappedFetch(wrapped, { applyCustomAttributesOnSpan });
+        const url = getUrlForPath('/api/get');
+
+        expect(() => fetch(url)).toThrow(error);
+        expect(wrapped).toHaveBeenCalledOnce();
+
+        // Span is ended like a rejection
+        const span = await waitForSpan(url);
+        expect(span.status.code).toEqual(SpanStatusCode.ERROR);
+        expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('TypeError');
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toBeUndefined();
+        expect(applyCustomAttributesOnSpan).toHaveBeenCalledOnce();
+        expect(applyCustomAttributesOnSpan).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          error,
+        );
+      });
+
+      it('should call a fetch returning a non-promise once and return its value unchanged', async () => {
+        const response = new Response('ok');
+        const wrapped = vi
+          .fn<typeof fetch>()
+          .mockReturnValue(response as unknown as Promise<Response>);
+        useWrappedFetch(wrapped);
+        const url = getUrlForPath('/api/get');
+
+        expect(fetch(url)).toBe(response);
+        expect(wrapped).toHaveBeenCalledOnce();
+
+        // Span is ended, without claiming an outcome
+        const span = await waitForSpan(url);
+        expect(span.status.code).toEqual(SpanStatusCode.UNSET);
+        expect(span.attributes[ATTR_ERROR_TYPE]).toBeUndefined();
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toBeUndefined();
+      });
+
+      it('should call a synchronously throwing fetch once for an ignored URL', () => {
+        const error = new TypeError('sync boom');
+        const wrapped = vi.fn<typeof fetch>(() => {
+          throw error;
+        });
+        const url = getUrlForPath('/api/get');
+        useWrappedFetch(wrapped, { ignoreUrls: [url] });
+
+        expect(() => fetch(url)).toThrow(error);
+        expect(wrapped).toHaveBeenCalledOnce();
+      });
+
+      it('should still send a Request with a body and an init when the instrumentation fails', async () => {
+        msWorker.use(
+          http.post('/api/echo-body', async ({ request }) =>
+            HttpResponse.json({
+              body: await request.text(),
+              a: request.headers.get('a'),
+            }),
+          ),
+        );
+        enableWithConfig({
+          sanitizeUrl: () => {
+            throw new Error('sanitize boom');
+          },
+        });
+        const request = new Request(getUrlForPath('/api/echo-body'), {
+          method: 'POST',
+          body: 'abc',
+        });
+
+        const response = await fetch(request, { headers: { a: 'b' } });
+
+        expect(await response.json()).toEqual({ body: 'abc', a: 'b' });
+      });
+
+      it('should end a span created before the instrumentation fails', async () => {
+        const { error } = setupTestDiagLogger();
+        vi.spyOn(propagation, 'inject').mockThrow('Injection Error');
+        const url = getUrlForPath('/api/get');
+
+        const result = await fetch(url).then((r) => r.json());
+
+        expect(result).toEqual({ ok: true });
+        expect(error).toHaveBeenCalled();
+        // Span is ended without claiming an outcome for the request sent
+        const span = await waitForSpan(url);
+        expect(span.status.code).toEqual(SpanStatusCode.UNSET);
+        expect(span.attributes[ATTR_ERROR_TYPE]).toBeUndefined();
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toBeUndefined();
+        // The span does not describe the request that was sent
+        expect(networkContextRegistry.register).not.toHaveBeenCalled();
+      });
+    });
+
     it('should create spans for GET requests', async () => {
       const url = getUrlForPath('/api/get');
       const startTime = performance.now();
