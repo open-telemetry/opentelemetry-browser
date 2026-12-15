@@ -293,13 +293,22 @@ separate decision from changing this instrumentation.
 
 ## Document-load timing and trace gaps
 
-The [current SIG direction][document-load-direction] is to use navigation,
-navigation-timing, and resource-timing events rather than port the
-`documentLoad` spans. Register those three instrumentations and configure logs
-export as shown in [SDK setup](#sdk-setup) to collect the available timing data.
-They do not reproduce the document-load trace structure. The Browser SIG still
-needs to settle load duration as a span or event, related-record grouping, and
-paint timing coverage in [#327][document-load-decision].
+| [Browser instrumentation](../packages/instrumentation/CHANGELOG.md) | Document load support                                                                               |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 0.11.0                                                              | Navigation and timing events                                                                        |
+| 0.12.0                                                              | `documentLoad` span                                                                                 |
+| 0.13.0                                                              | Server trace context from meta tags                                                                 |
+| 0.14.0                                                              | Document load context on timing logs                                                                |
+| 0.15.0                                                              | [Document load emitted data changes](./migration-data/document-load.md) compared with legacy 0.71.1 |
+
+### Historical guidance for 0.11.0
+
+The direction [proposed by SIG][document-load-direction] as of 0.11.0 is to use
+`navigation`, `navigation-timing`, and `resource-timing` events to instrument
+document loads. See the discussion in [#327][document-load-decision].
+
+Register those three instrumentations and configure logs export as shown in
+[SDK setup](#sdk-setup) to collect the available timing data.
 
 | Data previously represented by document-load instrumentation | Data available now                                                                                                                                                                                                                                                                                                                                                  | Gap                                                                                                                                             |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -322,8 +331,7 @@ Keep the legacy document-load instrumentation if you still require its spans,
 server-to-document trace relationship, or span customization callbacks. You can
 evaluate the new timing events alongside it, but account for overlapping
 measurements in dashboards. Remove the legacy package only after deciding that
-the event data in the table is sufficient for your application. Applications
-that need the missing trace or paint behavior should keep it while #327 is open.
+the event data in the table is sufficient for your application.
 
 ## SDK setup
 
