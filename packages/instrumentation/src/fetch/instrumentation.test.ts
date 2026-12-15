@@ -697,6 +697,172 @@ describe('FetchInstrumentation', () => {
       assertResourceRegistered({ span, url, startTime, endTime });
     });
 
+    it.each([
+      ['a string', 'cancel'],
+      ['an Error', new Error('cancel')],
+    ])(
+      'should not record an error when the request is aborted with %s reason',
+      async (_, reason) => {
+        const url = getUrlForPath('/api/get');
+        const controller = new AbortController();
+        const fetchPromise = fetch(url, { signal: controller.signal });
+        controller.abort(reason);
+        await expect(fetchPromise).rejects.toBe(reason);
+
+        // Span is exported
+        const span = await waitForSpan(url);
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toBeUndefined();
+        expect(span.attributes[ATTR_ERROR_TYPE]).toBeUndefined();
+        expect(span.status.code).toEqual(SpanStatusCode.UNSET);
+      },
+    );
+
+    it('should not record an error when a Request is aborted with a custom reason', async () => {
+      const url = getUrlForPath('/api/get');
+      const controller = new AbortController();
+      const fetchPromise = fetch(
+        new Request(url, { signal: controller.signal }),
+      );
+      controller.abort(new Error('cancel'));
+      await expect(fetchPromise).rejects.toThrow('cancel');
+
+      // Span is exported
+      const span = await waitForSpan(url);
+      expect(span.attributes[ATTR_ERROR_TYPE]).toBeUndefined();
+      expect(span.status.code).toEqual(SpanStatusCode.UNSET);
+    });
+
+    it.each([
+      ['a string', 'cancel'],
+      ['an Error', new Error('cancel')],
+    ])(
+      'should not record an error when the body read is aborted with %s reason',
+      async (_, reason) => {
+        const url = getUrlForPath('/api/stream');
+        const controller = new AbortController();
+        const response = await fetch(url, { signal: controller.signal });
+        controller.abort(reason);
+        await expect(response.text()).rejects.toBe(reason);
+
+        // Span is exported
+        const span = await waitForSpan(url);
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toEqual(200);
+        expect(span.attributes[ATTR_ERROR_TYPE]).toBeUndefined();
+        expect(span.status.code).toEqual(SpanStatusCode.UNSET);
+      },
+    );
+
+    it('should record an error with error.type _OTHER when the body read rejects with a string', async () => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.error('boom');
+        },
+      });
+      globalThis.fetch = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(new Response(body));
+      onTestFinished(() => {
+        globalThis.fetch = originalFetchFunction;
+      });
+      enableWithConfig();
+      const url = getUrlForPath('/api/get');
+
+      await fetch(url);
+
+      // Span is exported
+      const span = await waitForSpan(url);
+      expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toEqual(200);
+      expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('_OTHER');
+      expect(span.status.code).toEqual(SpanStatusCode.ERROR);
+    });
+
+    it.each([
+      ['a string', 'boom'],
+      ['null', null],
+    ])(
+      'should record an error with error.type _OTHER when fetch rejects with %s',
+      async (_, reason) => {
+        const applyCustomAttributesOnSpan = vi.fn();
+        globalThis.fetch = vi.fn<typeof fetch>().mockRejectedValue(reason);
+        onTestFinished(() => {
+          globalThis.fetch = originalFetchFunction;
+        });
+        enableWithConfig({ applyCustomAttributesOnSpan });
+        const url = getUrlForPath('/api/get');
+
+        await expect(fetch(url)).rejects.toBe(reason);
+
+        // Span is exported
+        const span = await waitForSpan(url);
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toBeUndefined();
+        expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('_OTHER');
+        expect(span.status.code).toEqual(SpanStatusCode.ERROR);
+        expect(applyCustomAttributesOnSpan).toHaveBeenCalledOnce();
+      },
+    );
+
+    it('should record an error when fetch rejects with a value other than the abort reason', async () => {
+      globalThis.fetch = vi
+        .fn<typeof fetch>()
+        .mockRejectedValue('network down');
+      onTestFinished(() => {
+        globalThis.fetch = originalFetchFunction;
+      });
+      enableWithConfig();
+      const url = getUrlForPath('/api/get');
+      const controller = new AbortController();
+      controller.abort('cancel');
+
+      await expect(fetch(url, { signal: controller.signal })).rejects.toBe(
+        'network down',
+      );
+
+      // Span is exported
+      const span = await waitForSpan(url);
+      expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('_OTHER');
+      expect(span.status.code).toEqual(SpanStatusCode.ERROR);
+    });
+
+    it('should record error.type as a string when the rejection name is not a string', async () => {
+      const reason = { name: 42 };
+      globalThis.fetch = vi.fn<typeof fetch>().mockRejectedValue(reason);
+      onTestFinished(() => {
+        globalThis.fetch = originalFetchFunction;
+      });
+      enableWithConfig();
+      const url = getUrlForPath('/api/get');
+
+      await expect(fetch(url)).rejects.toBe(reason);
+
+      // Span is exported
+      const span = await waitForSpan(url);
+      expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('42');
+      expect(span.status.code).toEqual(SpanStatusCode.ERROR);
+    });
+
+    it('should record an error with error.type _OTHER when ending the span on error fails', async () => {
+      const { error } = setupTestDiagLogger();
+      const reason = {
+        get name(): string {
+          throw new Error('boom');
+        },
+      };
+      globalThis.fetch = vi.fn<typeof fetch>().mockRejectedValue(reason);
+      onTestFinished(() => {
+        globalThis.fetch = originalFetchFunction;
+      });
+      enableWithConfig();
+      const url = getUrlForPath('/api/get');
+
+      await expect(fetch(url)).rejects.toBe(reason);
+
+      // Span is exported
+      const span = await waitForSpan(url);
+      expect(error).toHaveBeenCalled();
+      expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('_OTHER');
+      expect(span.status.code).toEqual(SpanStatusCode.ERROR);
+    });
+
     it('should record an error when the request is aborted by AbortSignal.timeout', async () => {
       const url = getUrlForPath('/api/slow');
       const startTime = performance.now();
