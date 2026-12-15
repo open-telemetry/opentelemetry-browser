@@ -1165,6 +1165,27 @@ describe('XhrInstrumentation', () => {
         assertResourceRegistered({ span, url, startTime, endTime });
       });
 
+      it('should run after the instrumentation sets the status code, status and error type', async () => {
+        enableWithConfig({
+          applyCustomAttributesOnSpan: (span) => {
+            span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, 299);
+            span.setAttribute(ATTR_ERROR_TYPE, 'custom');
+            span.setStatus({ code: SpanStatusCode.ERROR, message: 'custom' });
+          },
+        });
+        const url = getUrlForPath('/api/error');
+        await doXhrRequest({ method: 'GET', url });
+
+        // Span is exported
+        const span = await waitForSpan(url);
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toEqual(299);
+        expect(span.status).toEqual({
+          code: SpanStatusCode.ERROR,
+          message: 'custom',
+        });
+        expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('custom');
+      });
+
       it('should be able to access to XHR object', async () => {
         enableWithConfig({
           applyCustomAttributesOnSpan: (span, xhr) => {
@@ -1453,6 +1474,31 @@ describe('XhrInstrumentation', () => {
 
           expect(headers['x-test']).toEqual('1');
           expect(headers[X_B3_TRACE_ID]).toBeUndefined();
+        });
+
+        it('injects into a Headers carrier and sets each entry on the request', async () => {
+          const carriers: unknown[] = [];
+          const fake: TextMapPropagator = {
+            inject: (_ctx, carrier, setter) => {
+              carriers.push(carrier);
+              setter?.set(carrier, 'x-test', '1');
+              setter?.set(carrier, 'x-other', '2');
+            },
+            extract: (ctx) => ctx,
+            fields: () => ['x-test', 'x-other'],
+          };
+          instrumentation?.disable();
+          instrumentation = new XhrInstrumentation();
+          enableForTest(instrumentation, { propagator: fake });
+
+          const url = getUrlForPath('/api/echo-headers.json');
+          const response = await doXhrRequest({ method: 'GET', url });
+          const headers = await assertPropagationHeaders(response);
+
+          expect(carriers).toHaveLength(1);
+          expect(carriers[0]).toBeInstanceOf(Headers);
+          expect(headers['x-test']).toEqual('1');
+          expect(headers['x-other']).toEqual('2');
         });
       });
 

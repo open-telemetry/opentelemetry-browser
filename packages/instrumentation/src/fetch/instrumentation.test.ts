@@ -997,6 +997,32 @@ describe('FetchInstrumentation', () => {
             'hello=world'.length,
           );
         });
+
+        it('should measure the body size with a Request and an init object', async () => {
+          const body = 'body_content';
+          const url = getUrlForPath('/api/post');
+          await fetch(new Request(url, { method: 'post', body }), {}).then(
+            (r) => r.json(),
+          );
+
+          const span = await waitForSpan(url);
+          expect(span.attributes[ATTR_HTTP_REQUEST_BODY_SIZE]).toEqual(
+            body.length,
+          );
+        });
+
+        it('should measure the body size of the init object when it overrides the Request body', async () => {
+          const body = 'body_content';
+          const url = getUrlForPath('/api/post');
+          await fetch(new Request(url, { method: 'post', body: 'request' }), {
+            body,
+          }).then((r) => r.json());
+
+          const span = await waitForSpan(url);
+          expect(span.attributes[ATTR_HTTP_REQUEST_BODY_SIZE]).toEqual(
+            body.length,
+          );
+        });
       });
     });
 
@@ -1049,6 +1075,43 @@ describe('FetchInstrumentation', () => {
 
         // Context has been registered for the resource
         assertResourceRegistered({ span, url, startTime, endTime });
+      });
+
+      it('should run after the instrumentation sets the status code, status and error type', async () => {
+        enableWithConfig({
+          applyCustomAttributesOnSpan: (span) => {
+            span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, 299);
+            span.setAttribute(ATTR_ERROR_TYPE, 'custom');
+            span.setStatus({ code: SpanStatusCode.ERROR, message: 'custom' });
+          },
+        });
+        const url = getUrlForPath('/api/error');
+        await fetch(url);
+
+        // Span is exported
+        const span = await waitForSpan(url);
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toEqual(299);
+        expect(span.status).toEqual({
+          code: SpanStatusCode.ERROR,
+          message: 'custom',
+        });
+        expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('custom');
+      });
+
+      it('should run after the instrumentation sets the error type for network errors', async () => {
+        enableWithConfig({
+          applyCustomAttributesOnSpan: (span) => {
+            span.setAttribute(ATTR_ERROR_TYPE, 'custom');
+          },
+        });
+        const url = getUrlForPath('/api/network-error');
+        await expect(fetch(url)).rejects.toThrow();
+
+        // Span is exported
+        const span = await waitForSpan(url);
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toBeUndefined();
+        expect(span.status.code).toEqual(SpanStatusCode.ERROR);
+        expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('custom');
       });
 
       it('should be able to acces to Request and Response', async () => {

@@ -291,11 +291,16 @@ export class XhrInstrumentation extends InstrumentationBase<XhrInstrumentationCo
     const shouldPropagate = sameOrigin || matchesUrl(url.href, urlsToPropagate);
 
     if (shouldPropagate) {
-      this.propagator.inject(ctx, xhr, {
-        set: (x, k, v) => {
-          x.setRequestHeader(k, typeof v === 'string' ? v : String(v));
-        },
+      // The carrier is a `Headers`, as for fetch, so the propagator sees the
+      // same carrier for both and can read back what it set: an
+      // XMLHttpRequest exposes none of its request headers.
+      const headers = new Headers();
+      this.propagator.inject(ctx, headers, {
+        set: (h, k, v) => h.set(k, typeof v === 'string' ? v : String(v)),
       });
+      for (const [name, value] of headers) {
+        xhr.setRequestHeader(name, value);
+      }
     } else if (this.propagator.fields().length > 0) {
       // Not calling inject: propagators may have side effects for headers that are never sent.
       this._diag.debug('headers inject skipped due to CORS policy');

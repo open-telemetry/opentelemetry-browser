@@ -144,23 +144,26 @@ Use separate runs or isolated pages to compare old and new output.
 
 ### Configuration changes
 
-| Option                                        | Migration                                                                                                                                                                             |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`                                     | Supported by both new instrumentations through `InstrumentationConfig`.                                                                                                               |
-| `ignoreUrls`                                  | Still accepts `(string \| RegExp)[]`. Strings match the complete URL; regular expressions can match part of it.                                                                       |
-| `propagateTraceHeaderCorsUrls`                | Now requires `(string \| RegExp)[]`. The legacy packages also accepted a single string or regular expression; wrap that value in an array.                                            |
-| `measureRequestSize`                          | Still available in both.                                                                                                                                                              |
-| `applyCustomAttributesOnSpan`                 | Fetch: `(span, request: Request \| RequestInit, result: Response \| FetchError) => void`. XHR: `(span, xhr: XMLHttpRequest) => void`. Keep the two signatures distinct.               |
-| `requestHook`                                 | Available for fetch: `(span, request: Request \| RequestInit) => void`. The current XHR config has no `requestHook`.                                                                  |
-| `clearTimingResources`, `ignoreNetworkEvents` | Remove these options. The new implementations do not attach Resource Timing entries as network span events. Use `ResourceTimingInstrumentation` for separate timing events if needed. |
-| `sanitizeUrl`                                 | New opt-in callback in fetch and XHR. It changes the captured `url.full`, not the request URL. Supply your own `(url: string) => string` function if redaction is required.           |
+| Option                                        | Migration                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                                     | Supported by both new instrumentations through `InstrumentationConfig`.                                                                                                                                                                                                                                                                                                    |
+| `ignoreUrls`                                  | Still accepts `(string \| RegExp)[]`. Strings match the complete URL; regular expressions can match part of it.                                                                                                                                                                                                                                                            |
+| `propagateTraceHeaderCorsUrls`                | Now requires `(string \| RegExp)[]`. The legacy packages also accepted a single string or regular expression; wrap that value in an array.                                                                                                                                                                                                                                 |
+| `measureRequestSize`                          | Still available in both.                                                                                                                                                                                                                                                                                                                                                   |
+| `applyCustomAttributesOnSpan`                 | Fetch: `(span, request: Request \| RequestInit, result: Response \| FetchError) => void`. XHR: `(span, xhr: XMLHttpRequest) => void`. Keep the two signatures distinct. The legacy packages called the hook before setting `http.response.status_code`, the span status and `error.type`; both new instrumentations call it after, so values the hook writes are exported. |
+| `requestHook`                                 | Available for fetch: `(span, request: Request \| RequestInit) => void`. The current XHR config has no `requestHook`.                                                                                                                                                                                                                                                       |
+| `clearTimingResources`, `ignoreNetworkEvents` | Remove these options. The new implementations do not attach Resource Timing entries as network span events. Use `ResourceTimingInstrumentation` for separate timing events if needed.                                                                                                                                                                                      |
+| `sanitizeUrl`                                 | New opt-in callback in fetch and XHR. It changes the captured `url.full`, not the request URL. Supply your own `(url: string) => string` function if redaction is required.                                                                                                                                                                                                |
 
 Fetch's `FetchError.status` is optional: no response means no HTTP status code.
 Check whether a status exists in custom hooks instead of treating every failure
 as status `0`. The new fetch instrumentation also preserves caller-owned
 `RequestInit` headers during trace-header injection; do not depend on those
 headers being modified in place. This does not imply every `Request` object is
-immutable during instrumentation.
+immutable during instrumentation. Both instrumentations pass a `Headers`
+instance to the propagator as the carrier. The legacy XHR package passed a plain
+object, so a propagator that reads the carrier must use `Headers.get` instead of
+property access.
 
 URL redaction is not enabled by default. A fetch or XHR `sanitizeUrl` callback
 also does not sanitize separately emitted resource-timing or navigation-timing
@@ -261,8 +264,13 @@ import.
 
 Rename `ExceptionInstrumentation` to `ErrorsInstrumentation` and change its
 import to the errors subpath. It still records uncaught errors and unhandled
-promise rejections as `exception` log events. The custom-attribute hook remains
-`applyCustomAttributes: (error: Error | string) => Attributes`.
+promise rejections as `exception` log events. The custom-attribute hook is still
+`applyCustomAttributes`, but its first argument is typed `ErrorLike | string`,
+where `ErrorLike` is `{ message: string; name?: unknown; stack?: unknown }`.
+Hooks annotated with `(error: Error | string)` no longer type-check, and
+`instanceof Error` no longer narrows the remaining case to a string: annotate
+the parameter with `ErrorLike | string` or let it be inferred, and narrow with
+`typeof error === 'string'`.
 
 In both cases, update filters based on the instrumentation scope as well as the
 import. The new scopes are `@opentelemetry/browser-instrumentation/navigation`
