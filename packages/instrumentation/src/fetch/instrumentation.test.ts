@@ -48,7 +48,11 @@ import {
 } from '#utils/test';
 import { FetchInstrumentation } from './instrumentation.ts';
 import { ATTR_HTTP_REQUEST_BODY_SIZE } from './semconv.ts';
-import type { FetchInstrumentationConfig } from './types.ts';
+import type {
+  FetchCustomAttributeFunction,
+  FetchError,
+  FetchInstrumentationConfig,
+} from './types.ts';
 
 const VITEST_SERVER_URL = new URL(location.href);
 const VITEST_SERVER_NAME = VITEST_SERVER_URL.hostname;
@@ -1280,6 +1284,64 @@ describe('FetchInstrumentation', () => {
         expect(span.attributes['req.header.foo']).toEqual('bar');
         expect(span.attributes['res.header.ctype']).toEqual('application/json');
         expect(span.attributes['res.body.used']).toEqual(false);
+      });
+
+      it('should pass the response status and the stream error as cause when the body stream fails mid-read', async () => {
+        const streamError = new Error('stream broke');
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('partial'));
+            setTimeout(() => controller.error(streamError), 10);
+          },
+        });
+        globalThis.fetch = vi
+          .fn<typeof fetch>()
+          .mockResolvedValue(new Response(stream, { status: 200 }));
+        onTestFinished(() => {
+          globalThis.fetch = originalFetchFunction;
+        });
+        const applyCustomAttributesOnSpan =
+          vi.fn<FetchCustomAttributeFunction>();
+        enableWithConfig({ applyCustomAttributesOnSpan });
+        const url = getUrlForPath('/stubbed-broken-stream');
+        const response = await fetch(url);
+        // Chromium rejects `text()` with its own TypeError, not the stream error.
+        await expect(response.text()).rejects.toThrow();
+
+        // Span is exported
+        await waitForSpan(url);
+        expect(applyCustomAttributesOnSpan).toHaveBeenCalledOnce();
+        const result = applyCustomAttributesOnSpan.mock.calls[0]?.[2] as
+          | FetchError
+          | undefined;
+        expect(result?.status).toBe(response.status);
+        expect(result?.cause).toBe(streamError);
+      });
+
+      it('should pass the rejection value itself when fetch rejects', async () => {
+        const networkError = new TypeError('Failed to fetch', {
+          cause: new Error('connection reset'),
+        });
+        const networkErrorCause = networkError.cause;
+        globalThis.fetch = vi
+          .fn<typeof fetch>()
+          .mockRejectedValue(networkError);
+        onTestFinished(() => {
+          globalThis.fetch = originalFetchFunction;
+        });
+        const applyCustomAttributesOnSpan =
+          vi.fn<FetchCustomAttributeFunction>();
+        enableWithConfig({ applyCustomAttributesOnSpan });
+        const url = getUrlForPath('/stubbed-network-error');
+        await expect(fetch(url)).rejects.toBe(networkError);
+
+        // Span is exported
+        await waitForSpan(url);
+        expect(applyCustomAttributesOnSpan).toHaveBeenCalledOnce();
+        expect(applyCustomAttributesOnSpan.mock.calls[0]?.[2]).toBe(
+          networkError,
+        );
+        expect(networkError.cause).toBe(networkErrorCause);
       });
 
       // https://github.com/open-telemetry/opentelemetry-js/pull/5281
