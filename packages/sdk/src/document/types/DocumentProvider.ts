@@ -9,4 +9,6 @@ export interface DocumentProvider {
    * or has been suppressed by the implementation.
    */
   getDocumentUrl(): string | null;
+  /** Sanitize a URL captured earlier, when supported by the provider. */
+  getDocumentUrlFor?(url: string): string | null;
 }
