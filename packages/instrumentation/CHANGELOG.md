@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.16.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.15.0...browser-instrumentation-v0.16.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **errors:** type the hook's error argument as an object with a string message ([#602](https://github.com/open-telemetry/opentelemetry-browser/issues/602))
+
+### Features
+
+* **instrumentation:** add cause to FetchError for body read failures ([#619](https://github.com/open-telemetry/opentelemetry-browser/issues/619)) ([e3f715b](https://github.com/open-telemetry/opentelemetry-browser/commit/e3f715bdba5ebb812ee31448f9c30a649a36cdaa))
+
+
+### Bug Fixes
+
+* **deps:** update dependencies ([#613](https://github.com/open-telemetry/opentelemetry-browser/issues/613)) ([b3cd357](https://github.com/open-telemetry/opentelemetry-browser/commit/b3cd357bf3a633146c6fcdd768685153f96ac290))
+* **errors:** type the hook's error argument as an object with a string message ([#602](https://github.com/open-telemetry/opentelemetry-browser/issues/602)) ([b76311a](https://github.com/open-telemetry/opentelemetry-browser/commit/b76311a8328a1418777a4884e9f8cb919f2bc0a3))
+* **instrumentation:** measure merged `Request` body size when passing `Request` and `init` ([#615](https://github.com/open-telemetry/opentelemetry-browser/issues/615)) ([8c9ff43](https://github.com/open-telemetry/opentelemetry-browser/commit/8c9ff43d30e9ce00637189d147247a2edcbc6329))
+
 ## [0.15.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.14.0...browser-instrumentation-v0.15.0) (2026-12-11)
 
 
