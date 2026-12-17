@@ -81,6 +81,7 @@ describe('UserFrustrationInstrumentation', () => {
         clientX: x,
         clientY: y,
         composed: true,
+        detail: 1,
       }),
     );
   };
@@ -227,11 +228,13 @@ describe('UserFrustrationInstrumentation', () => {
 
   it('credits a DOM response and does not report a dead click', async () => {
     enable();
+    const container = document.createElement('div');
     const button = document.createElement('button');
-    document.body.append(button);
+    container.append(button);
+    document.body.append(container);
 
     click(button);
-    document.body.append(document.createElement('output'));
+    container.append(document.createElement('output'));
     await Promise.resolve();
     flush();
 
@@ -239,12 +242,14 @@ describe('UserFrustrationInstrumentation', () => {
   });
 
   it('credits delayed DOM feedback within the default response window', async () => {
+    const container = document.createElement('div');
     const button = document.createElement('button');
-    document.body.append(button);
+    container.append(button);
+    document.body.append(container);
     enable();
     button.addEventListener('click', () => {
       setTimeout(() => {
-        document.body.append(document.createElement('output'));
+        container.append(document.createElement('output'));
       }, 300);
     });
 
@@ -254,6 +259,77 @@ describe('UserFrustrationInstrumentation', () => {
 
     expect(records()).toHaveLength(0);
   });
+
+  it('does not credit an unrelated DOM mutation', async () => {
+    const container = document.createElement('div');
+    const button = document.createElement('button');
+    container.append(button);
+    document.body.append(container);
+    const unrelated = document.createElement('div');
+    document.body.append(unrelated);
+    enable();
+
+    click(button);
+    unrelated.append(document.createElement('output'));
+    await Promise.resolve();
+    flush();
+
+    expect(records().map((record) => record.eventName)).toEqual([
+      DEAD_CLICK_EVENT_NAME,
+    ]);
+  });
+
+  it('credits feedback inside an open shadow root', async () => {
+    const host = document.createElement('demo-control');
+    const root = host.attachShadow({ mode: 'open' });
+    const container = document.createElement('div');
+    const button = document.createElement('button');
+    container.append(button);
+    root.append(container);
+    document.body.append(host);
+    enable();
+
+    click(button);
+    container.append(document.createElement('output'));
+    await Promise.resolve();
+    flush();
+
+    expect(records()).toHaveLength(0);
+  });
+
+  it.each(['pushState', 'replaceState'] as const)(
+    'credits history.%s as a response',
+    (method) => {
+      const button = document.createElement('button');
+      document.body.append(button);
+      enable();
+
+      click(button);
+      history[method]({}, '', '?step=2');
+      flush();
+
+      expect(records()).toHaveLength(0);
+    },
+  );
+
+  it.each(['popstate', 'hashchange', 'navigate'])(
+    'credits the %s navigation event as a response',
+    (eventName) => {
+      const navigation = new EventTarget();
+      vi.stubGlobal('navigation', navigation);
+      const button = document.createElement('button');
+      document.body.append(button);
+      enable();
+
+      click(button);
+      (eventName === 'navigate' ? navigation : window).dispatchEvent(
+        new Event(eventName),
+      );
+      flush();
+
+      expect(records()).toHaveLength(0);
+    },
+  );
 
   it('reports an inert click when activity starts after the configured window', () => {
     vi.stubGlobal(
@@ -408,12 +484,14 @@ describe('UserFrustrationInstrumentation', () => {
 
   it('keeps a click eligible for a response window longer than the burst gap', async () => {
     enable({ burstMaxGapMs: 50, responseWindowMs: 200 });
+    const container = document.createElement('div');
     const button = document.createElement('button');
-    document.body.append(button);
+    container.append(button);
+    document.body.append(container);
 
     click(button);
     vi.advanceTimersByTime(50);
-    document.body.append(document.createElement('output'));
+    container.append(document.createElement('output'));
     await Promise.resolve();
     flush();
 
@@ -448,7 +526,7 @@ describe('UserFrustrationInstrumentation', () => {
 
     button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     selection = 'selected';
-    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     click(button);
     flush();
 
@@ -492,6 +570,88 @@ describe('UserFrustrationInstrumentation', () => {
 
     expect(records().map((record) => record.eventName)).toEqual([
       ERROR_CLICK_EVENT_NAME,
+    ]);
+  });
+
+  it('keeps the click-time URL when navigation precedes an error', () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    enable();
+    const clickUrl = location.href;
+
+    click(button);
+    history.pushState({}, '', '?after-click=1');
+    window.dispatchEvent(new Event('error'));
+    flush();
+
+    expect(records()[0]?.eventName).toBe(ERROR_CLICK_EVENT_NAME);
+    expect(records()[0]?.attributes['browser.document.url.full']).toBe(
+      clickUrl,
+    );
+    history.replaceState({}, '', clickUrl);
+  });
+
+  it('attributes an error inside its window even after the burst gap', () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    enable({ burstMaxGapMs: 100 });
+
+    click(button);
+    vi.advanceTimersByTime(200);
+    window.dispatchEvent(new Event('error'));
+    flush();
+
+    expect(records().map((record) => record.eventName)).toEqual([
+      ERROR_CLICK_EVENT_NAME,
+    ]);
+  });
+
+  it('does not attribute an error outside its window', () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    enable();
+
+    click(button);
+    vi.advanceTimersByTime(750);
+    window.dispatchEvent(new Event('error'));
+    flush();
+
+    expect(records().map((record) => record.eventName)).toEqual([
+      DEAD_CLICK_EVENT_NAME,
+    ]);
+  });
+
+  it.each(['button', 'input'] as const)(
+    'does not report a reset %s as a dead click',
+    (tagName) => {
+      const control = document.createElement(tagName);
+      control.type = 'reset';
+      document.body.append(control);
+      enable();
+
+      click(control);
+      flush();
+
+      expect(records()).toHaveLength(0);
+    },
+  );
+
+  it('ignores stale right-button pointer state on keyboard activation', () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    enable();
+
+    button.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button: 2 }),
+    );
+    vi.advanceTimersByTime(100);
+    document.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(550);
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    flush();
+
+    expect(records().map((record) => record.eventName)).toEqual([
+      DEAD_CLICK_EVENT_NAME,
     ]);
   });
 

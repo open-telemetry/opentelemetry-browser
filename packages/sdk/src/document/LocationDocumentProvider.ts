@@ -40,7 +40,10 @@ export class LocationDocumentProvider implements DocumentProvider {
       return null;
     }
 
-    const url = location.href;
+    return this.getDocumentUrlFor(location.href);
+  }
+
+  getDocumentUrlFor(url: string): string | null {
     if (!this._sanitizeUrl) {
       return url;
     }

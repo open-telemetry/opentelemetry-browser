@@ -406,15 +406,18 @@ Reports user interactions that indicate frustration. A burst of three clicks on
 the same element within one second emits `browser.user_action.rage_click`. A
 click with no page response emits `browser.user_action.dead_click`, and a click
 followed by an unhandled error or rejection emits
-`browser.user_action.error_click`. Ordinary clicks are not reported. DOM
-changes, input, scrolling, fetch/XHR starts, and resource timing entries count
-as page responses. An error click is not also a dead click, but an error click
-can be reported alongside a rage click for the same burst.
+`browser.user_action.error_click`. Ordinary clicks are not reported. DOM nearby
+DOM changes (including observed open shadow roots), input, scrolling,
+navigation, fetch/XHR starts, and resource timing entries count as page
+responses. An error click is not also a dead click, but an error click can be
+reported alongside a rage click for the same burst.
 
 The response window is a heuristic, not proof that the click caused the
 activity. Fetch and XHR count when the request starts, not when it completes. A
 shorter window can miss delayed UI feedback; a longer window can let unrelated
-activity such as background polling mask a dead click.
+activity such as background polling mask a dead click. Error attribution has its
+own configurable window. The document URL is captured at click time and
+sanitized by a configured location document provider at log processing time.
 
 To avoid collecting page content, each record identifies the target by tag name
 and a bounded structural element path. The path can cross shadow boundaries and
@@ -434,6 +437,7 @@ new UserFrustrationInstrumentation({
   burstMaxRadiusPx: 100,
   rageClickThreshold: 3,
   responseWindowMs: 500,
+  errorWindowMs: 500,
   dataAttributeName: 'data-otel-user-action',
 });
 ```
@@ -444,10 +448,12 @@ new UserFrustrationInstrumentation({
 | `burstMaxRadiusPx`   | `100`                     | Maximum distance in CSS pixels between clicks in a burst.       |
 | `rageClickThreshold` | `3`                       | Clicks required to report a rage click.                         |
 | `responseWindowMs`   | `500`                     | Time after a click in which page activity counts as a response. |
+| `errorWindowMs`      | `500`                     | Time after a click in which an error is attributed to it.       |
 | `dataAttributeName`  | `'data-otel-user-action'` | Attribute whose value identifies an application-defined action. |
 
 Native controls that react without a DOM change, including links, editable
-elements, text inputs, selects, and canvases, are excluded from dead clicks.
+elements, text inputs, selects, canvases, and reset controls, are excluded from
+dead clicks.
 
 ---
 

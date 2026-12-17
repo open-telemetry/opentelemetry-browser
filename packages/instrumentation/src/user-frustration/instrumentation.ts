@@ -31,6 +31,7 @@ const DEFAULT_THRESHOLDS: UserFrustrationThresholds = {
   burstMaxRadiusPx: 100,
   rageClickThreshold: 3,
   responseWindowMs: 500,
+  errorWindowMs: 500,
 };
 const DEFAULT_DATA_ATTRIBUTE_NAME = 'data-otel-user-action';
 const RESPONSIVE_INPUT_TYPES = new Set([
@@ -56,6 +57,7 @@ type Click = {
   pageY: number;
   time: number;
   timestamp: number;
+  url: string;
   gotResponse: boolean;
   threwError: boolean;
   changedSelection: boolean;
@@ -65,10 +67,14 @@ type Click = {
 /** Reports rage, dead, and error clicks as OpenTelemetry log records. */
 export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrustrationInstrumentationConfig> {
   private _thresholds = DEFAULT_THRESHOLDS;
-  private _pointerDown: { time: number; selection: string } | undefined;
+  private _pointerDown:
+    | { time: number; selection: string; target: Element }
+    | undefined;
   private _lastResponseTime: number | undefined;
   private _lastScrollTime: number | undefined;
   private _clicksAwaitingResponse: Click[] = [];
+  private _clicksAwaitingError: Click[] = [];
+  private _observedShadowRoots = new Set<ShadowRoot>();
   private _burst: Click[] = [];
   private _burstTimeout: ReturnType<typeof setTimeout> | undefined;
   private _flushTimeouts = new Set<ReturnType<typeof setTimeout>>();
@@ -84,6 +90,21 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
   }
 
   protected override _init(): void {
+    for (const method of ['pushState', 'replaceState'] as const) {
+      this._wrap(history, method, (original) => {
+        const instrumentation = this;
+        return function patchedHistory(
+          this: History,
+          ...args: Parameters<History[typeof method]>
+        ): ReturnType<History[typeof method]> {
+          const result = original.apply(this, args);
+          if (instrumentation.isEnabled()) {
+            instrumentation._markResponse();
+          }
+          return result;
+        };
+      });
+    }
     this._wrap(globalThis, 'fetch', (original) => {
       const instrumentation = this;
       return function patchedFetch(
@@ -118,7 +139,9 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
 
   protected override _onEnable(): void {
     this._thresholds = this._resolveThresholds();
-    this._mutationObserver = new MutationObserver(() => this._markResponse());
+    this._mutationObserver = new MutationObserver((records) =>
+      this._markMutations(records),
+    );
     this._mutationObserver.observe(document, {
       childList: true,
       subtree: true,
@@ -151,6 +174,11 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
     document.addEventListener('click', this._onClick, true);
     document.addEventListener('input', this._onResponse, true);
     document.addEventListener('scroll', this._onScroll, true);
+    window.addEventListener('popstate', this._onResponse);
+    window.addEventListener('hashchange', this._onResponse);
+    (
+      window as Window & { navigation?: EventTarget }
+    ).navigation?.addEventListener('navigate', this._onResponse);
     window.addEventListener('error', this._onError);
     window.addEventListener('unhandledrejection', this._onUnhandledRejection);
   }
@@ -164,6 +192,11 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
     document.removeEventListener('click', this._onClick, true);
     document.removeEventListener('input', this._onResponse, true);
     document.removeEventListener('scroll', this._onScroll, true);
+    window.removeEventListener('popstate', this._onResponse);
+    window.removeEventListener('hashchange', this._onResponse);
+    (
+      window as Window & { navigation?: EventTarget }
+    ).navigation?.removeEventListener('navigate', this._onResponse);
     window.removeEventListener('error', this._onError);
     window.removeEventListener(
       'unhandledrejection',
@@ -178,14 +211,17 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
     this._flushTimeouts.clear();
     this._burst = [];
     this._clicksAwaitingResponse = [];
+    this._clicksAwaitingError = [];
+    this._observedShadowRoots.clear();
     this._pointerDown = undefined;
   }
 
-  private readonly _onPointerDown = (): void => {
-    this._pointerDown = {
-      time: performance.now(),
-      selection: this._selectionText(),
-    };
+  private readonly _onPointerDown = (event: PointerEvent): void => {
+    const target = this._clickTarget(event);
+    this._pointerDown =
+      event.button === 0 && target
+        ? { time: performance.now(), selection: this._selectionText(), target }
+        : undefined;
   };
 
   private readonly _onClick = (event: MouseEvent): void => {
@@ -194,8 +230,13 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
       if (!target) {
         return;
       }
+      this._observeShadowRoots(target);
       const now = performance.now();
-      const start = this._pointerDown?.time ?? now;
+      const pointerDown =
+        event.detail > 0 && this._pointerDown?.target === target
+          ? this._pointerDown
+          : undefined;
+      const start = pointerDown?.time ?? now;
       const click: Click = {
         target,
         elementPath: this._elementPath(target),
@@ -206,19 +247,25 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
         pageY: event.pageY,
         time: now,
         timestamp: Date.now(),
+        url: location.href,
         gotResponse:
           this._lastResponseTime !== undefined &&
           this._lastResponseTime >= start,
         threwError: false,
         changedSelection:
-          this._pointerDown !== undefined &&
-          this._selectionText() !== this._pointerDown.selection,
+          pointerDown !== undefined &&
+          this._selectionText() !== pointerDown.selection,
         scrolled: false,
       };
       this._pointerDown = undefined;
       const previous = this._burst.at(-1);
       if (previous && !this._belongsToBurst(previous, click)) {
-        this._flushBurst(this._thresholds.responseWindowMs);
+        this._flushBurst(
+          Math.max(
+            this._thresholds.responseWindowMs,
+            this._thresholds.errorWindowMs,
+          ),
+        );
       } else if (
         previous &&
         this._lastScrollTime !== undefined &&
@@ -229,6 +276,8 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
       this._burst.push(click);
       this._pruneAwaitingResponse(now);
       this._clicksAwaitingResponse.push(click);
+      this._pruneAwaitingError(now);
+      this._clicksAwaitingError.push(click);
       if (this._burstTimeout) {
         clearTimeout(this._burstTimeout);
       }
@@ -237,8 +286,10 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
           this._flushBurst(
             Math.max(
               0,
-              this._thresholds.responseWindowMs -
-                this._thresholds.burstMaxGapMs,
+              Math.max(
+                this._thresholds.responseWindowMs,
+                this._thresholds.errorWindowMs,
+              ) - this._thresholds.burstMaxGapMs,
             ),
           ),
         this._thresholds.burstMaxGapMs,
@@ -267,9 +318,57 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
   }
 
   private _markError(): void {
-    const click = this._burst.at(-1);
+    const now = performance.now();
+    this._pruneAwaitingError(now);
+    const click = this._clicksAwaitingError.at(-1);
     if (click) {
       click.threwError = true;
+    }
+  }
+
+  private _pruneAwaitingError(now: number): void {
+    this._clicksAwaitingError = this._clicksAwaitingError.filter(
+      (click) => now - click.time <= this._thresholds.errorWindowMs,
+    );
+  }
+
+  private _markMutations(records: MutationRecord[]): void {
+    const now = performance.now();
+    this._pruneAwaitingResponse(now);
+    for (const click of this._clicksAwaitingResponse) {
+      const control =
+        click.target.closest('button, input, [role="button"]') ?? click.target;
+      const parent = control.parentElement;
+      const root = control.getRootNode();
+      const container =
+        parent &&
+        parent !== document.body &&
+        parent !== document.documentElement
+          ? parent
+          : root instanceof ShadowRoot
+            ? root
+            : control;
+      if (records.some((record) => container.contains(record.target))) {
+        click.gotResponse = true;
+      }
+    }
+  }
+
+  private _observeShadowRoots(target: Element): void {
+    let node: Element | null = target;
+    while (node) {
+      const root = node.getRootNode();
+      if (root instanceof ShadowRoot && !this._observedShadowRoots.has(root)) {
+        this._mutationObserver?.observe(root, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          characterData: true,
+        });
+        this._observedShadowRoots.add(root);
+      }
+      node =
+        node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
     }
   }
 
@@ -367,6 +466,7 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
       [ATTR_CLICK_COUNT]: clickCount,
       [ATTR_PAGE_X]: click.pageX,
       [ATTR_PAGE_Y]: click.pageY,
+      ['browser.document.url.full']: click.url,
     };
     if (click.actionAttribute) {
       attributes[ATTR_TAGS] = click.actionAttribute;
@@ -421,6 +521,13 @@ export class UserFrustrationInstrumentation extends InstrumentationBase<UserFrus
       return false;
     }
     const target = click.target.closest('label')?.control ?? click.target;
+    if (
+      (target instanceof HTMLButtonElement ||
+        target instanceof HTMLInputElement) &&
+      target.type === 'reset'
+    ) {
+      return false;
+    }
     if (target.closest('a[href], [contenteditable]')) {
       return false;
     }

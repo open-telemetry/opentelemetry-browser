@@ -20,6 +20,8 @@ export interface UserFrustrationInstrumentationConfig {
   rageClickThreshold?: number;
   /** Time in which page activity is credited as a click response. @defaultValue 500 */
   responseWindowMs?: number;
+  /** Time in which an error is attributed to a click. @defaultValue 500 */
+  errorWindowMs?: number;
 }
 
 export interface UserFrustrationThresholds {
@@ -27,4 +29,5 @@ export interface UserFrustrationThresholds {
   burstMaxRadiusPx: number;
   rageClickThreshold: number;
   responseWindowMs: number;
+  errorWindowMs: number;
 }
