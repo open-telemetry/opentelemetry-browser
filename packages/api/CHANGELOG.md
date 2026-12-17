@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-api-v0.3.0...browser-api-v0.4.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sdk:** set export URLs per signal and add exportBaseUrl to quickStartBrowserSdk ([#598](https://github.com/open-telemetry/opentelemetry-browser/issues/598))
+
+### Features
+
+* **sdk:** set export URLs per signal and add exportBaseUrl to quickStartBrowserSdk ([#598](https://github.com/open-telemetry/opentelemetry-browser/issues/598)) ([bce768f](https://github.com/open-telemetry/opentelemetry-browser/commit/bce768f05adaa56c02ea6ab240f65cbc7bc82987))
+
+
+### Bug Fixes
+
+* **deps:** update opentelemetry ([#592](https://github.com/open-telemetry/opentelemetry-browser/issues/592)) ([3ea9689](https://github.com/open-telemetry/opentelemetry-browser/commit/3ea96896b50984284a7c24ea3cd10ec5c3dd2d36))
+
 ## [0.3.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-api-v0.2.1...browser-api-v0.3.0) (2026-12-02)
 
 
