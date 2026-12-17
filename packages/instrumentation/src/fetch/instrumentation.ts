@@ -14,6 +14,7 @@ import {
   ATTR_SERVER_ADDRESS,
   ATTR_SERVER_PORT,
   ATTR_URL_FULL,
+  ERROR_TYPE_VALUE_OTHER,
 } from '@opentelemetry/semantic-conventions';
 import { version } from '../../package.json' with { type: 'json' };
 import { isTracingSuppressed } from '../utils/isTracingSuppressed.ts';
@@ -120,10 +121,23 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
           }
 
           function endSpanOnError(span: Span, error: FetchError) {
+            // The rejection reason need not be an object, e.g. after
+            // `controller.abort('reason')`.
+            const { name, message, status, cause } = Object(
+              error,
+            ) as Partial<FetchError>;
+            // A caller abort rejects with the signal's reason, or errors the
+            // body with it (passed on as `cause`). `AbortSignal.timeout()`
+            // aborts with a `TimeoutError`, which is not caller cancellation.
+            const signal = options.signal;
+            const isCallerAbort =
+              !!signal?.aborted &&
+              name !== 'TimeoutError' &&
+              (error === signal.reason || cause === signal.reason);
             instrumentation._addFinalSpanAttributes(span, {
-              status: error.status,
-              error: error.name || error.message,
-              aborted: error.name === 'AbortError',
+              status,
+              error: String(name || message || ERROR_TYPE_VALUE_OTHER),
+              aborted: name === 'AbortError' || isCallerAbort,
             });
             instrumentation._applyAttributesAfterFetch(span, options, error);
             instrumentation._endSpan(span);
@@ -310,12 +324,15 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
         response.error !== undefined;
       if (isErrorStatus) {
         span.setStatus({ code: SpanStatusCode.ERROR });
+        // `error.type` is conditionally required when the request ends in
+        // error; `_OTHER` is the registry's fallback value.
+        // https://github.com/open-telemetry/semantic-conventions/blob/main/model/error/registry.yaml
         const errorType =
           response.error ??
-          (response.status !== undefined ? String(response.status) : undefined);
-        if (typeof errorType === 'string') {
-          span.setAttribute(ATTR_ERROR_TYPE, errorType);
-        }
+          (response.status !== undefined
+            ? String(response.status)
+            : ERROR_TYPE_VALUE_OTHER);
+        span.setAttribute(ATTR_ERROR_TYPE, errorType);
       }
     }
   }
