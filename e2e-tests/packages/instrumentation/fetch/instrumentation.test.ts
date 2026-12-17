@@ -106,7 +106,7 @@ describe('FetchInstrumentation', () => {
     expect(attr(ATTR_HTTP_RESPONSE_STATUS_CODE)).toEqual({
       intValue: 200,
     });
-    expect(span.status.code).toBe(0); // SpanStatusCode.UNSET
+    expect(span.status.code).toBeUndefined(); // UNSET, omitted as the proto3 default
   });
 
   it('sets the span status to error for a non-2xx response', async () => {
@@ -171,7 +171,7 @@ describe('FetchInstrumentation', () => {
     // status code, no error.type, and the span status stays unset.
     expect(attr(ATTR_HTTP_RESPONSE_STATUS_CODE)).toBeUndefined();
     expect(attr(ATTR_ERROR_TYPE)).toBeUndefined();
-    expect(span.status.code).toBe(0); // SpanStatusCode.UNSET
+    expect(span.status.code).toBeUndefined(); // UNSET, omitted as the proto3 default
   });
 
   it('creates the fetch span as a child of the currently active span', async () => {
