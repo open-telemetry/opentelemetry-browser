@@ -12,7 +12,7 @@ import {
   ATTR_EXCEPTION_TYPE,
 } from '@opentelemetry/semantic-conventions';
 import { version } from '../../package.json' with { type: 'json' };
-import type { ErrorsInstrumentationConfig } from './types.ts';
+import type { ErrorLike, ErrorsInstrumentationConfig } from './types.ts';
 
 const EXCEPTION_EVENT_NAME = 'exception';
 const UNKNOWN_ERROR_MESSAGE = 'Unknown error';
@@ -91,11 +91,14 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
       if (typeof normalizedError === 'string') {
         errorAttributes = { [ATTR_EXCEPTION_MESSAGE]: normalizedError };
       } else {
-        errorAttributes = {
-          [ATTR_EXCEPTION_TYPE]: normalizedError.name,
-          [ATTR_EXCEPTION_MESSAGE]: normalizedError.message,
-          [ATTR_EXCEPTION_STACKTRACE]: normalizedError.stack,
-        };
+        const { name, message, stack } = normalizedError;
+        errorAttributes = { [ATTR_EXCEPTION_MESSAGE]: message };
+        if (typeof name === 'string') {
+          errorAttributes[ATTR_EXCEPTION_TYPE] = name;
+        }
+        if (typeof stack === 'string') {
+          errorAttributes[ATTR_EXCEPTION_STACKTRACE] = stack;
+        }
       }
 
       const customAttributes = this._applyCustomAttributes(
@@ -116,13 +119,13 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
   private _normalizeError(
     error: unknown,
     eventMessage?: string,
-  ): Error | string {
+  ): ErrorLike | string {
     try {
       if (typeof error === 'object' && error !== null) {
         const candidate = error as Partial<Error>;
         // Keep Error-like values, including errors from another realm.
         if (typeof candidate.message === 'string') {
-          return candidate as Error;
+          return candidate as ErrorLike;
         }
       }
       return String(error);
@@ -137,7 +140,7 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
   }
 
   private _applyCustomAttributes(
-    error: Error | string,
+    error: ErrorLike | string,
     originalError: unknown,
   ): Attributes {
     const hook = this._config.applyCustomAttributes;

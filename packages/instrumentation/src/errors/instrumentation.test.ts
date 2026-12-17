@@ -15,6 +15,7 @@ import {
   beforeEach,
   describe,
   expect,
+  expectTypeOf,
   it,
   vi,
 } from 'vitest';
@@ -203,6 +204,29 @@ describe('ErrorsInstrumentation', () => {
       expect(attributes?.[ATTR_EXCEPTION_TYPE]).toBe('RemoteError');
       expect(attributes?.[ATTR_EXCEPTION_STACKTRACE]).toBe('trace');
     });
+
+    const fixtureStack = 'Error: fixture\n    at test.js:1:1';
+    it.each([
+      [7, 42, {}],
+      ['CustomError', 42, { [ATTR_EXCEPTION_TYPE]: 'CustomError' }],
+      [7, fixtureStack, { [ATTR_EXCEPTION_STACKTRACE]: fixtureStack }],
+      [undefined, undefined, {}],
+      ['', '', { [ATTR_EXCEPTION_TYPE]: '', [ATTR_EXCEPTION_STACKTRACE]: '' }],
+    ])(
+      'should record only string attributes for name %j and stack %j',
+      (name, stack, expected) => {
+        const error = { message: 'fixture', name, stack };
+        const attributes = { [ATTR_EXCEPTION_MESSAGE]: 'fixture', ...expected };
+
+        dispatchErrorEvent(error);
+        dispatchUnhandledRejection(error);
+
+        expect(getErrorLogs().map((log) => log.attributes)).toStrictEqual([
+          attributes,
+          attributes,
+        ]);
+      },
+    );
 
     it.each([
       ['foo', 'Uncaught foo', 'foo'],
@@ -503,6 +527,30 @@ describe('ErrorsInstrumentation', () => {
       expect(hook.mock.calls[0]?.[1]).toBe(error);
     });
 
+    it('should pass an Error-like object with non-string name and stack to the hook', () => {
+      const error = { message: 'fixture', name: 7, stack: 42 };
+      const hook = vi.fn<ApplyCustomAttributesFunction>((error) => {
+        if (typeof error === 'string') {
+          return {};
+        }
+        expectTypeOf(error.name).toBeUnknown();
+        return {
+          'app.error.name':
+            typeof error.name === 'string' ? error.name : 'unknown',
+        };
+      });
+      instrumentation = new ErrorsInstrumentation({
+        applyCustomAttributes: hook,
+      });
+      enableForTest(instrumentation);
+
+      dispatchUnhandledRejection(error);
+
+      expect(hook.mock.calls[0]?.[0]).toBe(error);
+      expect(hook.mock.calls[0]?.[1]).toBe(error);
+      expect(getErrorLogs()[0]?.attributes['app.error.name']).toBe('unknown');
+    });
+
     it.each([null, undefined])(
       'should preserve the original %s on the event-message fallback path',
       (original) => {
@@ -522,9 +570,9 @@ describe('ErrorsInstrumentation', () => {
       instrumentation = new ErrorsInstrumentation({
         applyCustomAttributes: (error) => ({
           'app.custom.exception':
-            error instanceof Error
-              ? error.message.toLocaleUpperCase()
-              : error.toLocaleUpperCase(),
+            typeof error === 'string'
+              ? error.toLocaleUpperCase()
+              : error.message.toLocaleUpperCase(),
         }),
       });
       enableForTest(instrumentation);
