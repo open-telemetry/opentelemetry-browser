@@ -171,6 +171,9 @@ records. Review those log records and their processing separately.
 
 ### Fetch outcomes
 
+See the [fetch emitted-data table](./migration-data/fetch.md) for every built-in
+key, removed timing events, and their log replacements.
+
 The [fetch migration tests][fetch-parity] exercise both implementations in
 separate iframes. They compare span name, kind, `http.request.method`,
 `url.full`, `server.address`, and `server.port` for six scenarios. For received
@@ -203,6 +206,9 @@ The new fetch scope is `@opentelemetry/browser-instrumentation/fetch`; its
 version is the `browser-instrumentation` package version.
 
 ### XHR outcomes and timing
+
+See the [XHR emitted-data table](./migration-data/xhr.md) for key and signal
+changes.
 
 There is no legacy/new XHR parity harness yet. The comparison below comes from
 the [legacy XHR source at 0.300.0][legacy-xhr] and the new
@@ -280,6 +286,10 @@ import. The new scopes are `@opentelemetry/browser-instrumentation/navigation`
 and `@opentelemetry/browser-instrumentation/errors`.
 
 ### User interactions
+
+See the
+[user-interaction emitted-data table](./migration-data/user-interaction.md) for
+key and signal changes.
 
 The old `UserInteractionInstrumentation` creates spans and accepts arbitrary DOM
 `eventNames` plus `shouldPreventSpanCreation`. The new
