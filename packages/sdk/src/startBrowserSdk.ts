@@ -131,6 +131,9 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
   const sdks: (TracesSdk | LogsSdk)[] = [];
   let logsSdk: LogsSdk | undefined;
   let tracesSdk: TracesSdk | undefined;
+  // Exporters in custom processors are unknown here, so their URLs are not
+  // included.
+  const exportUrls: string[] = [];
 
   // Resolve each signal's config once so it can be validated here and reused
   // when starting the signals below. Copies, so the root options pushed down
@@ -161,12 +164,21 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
   // config cannot leave one signal exporting while the other refuses to
   // start. A started signal has also set the API globals, which cannot be
   // replaced by a later, corrected start.
-  for (const [scope, { exportConfig, processors }] of signalConfigs) {
+  for (const [scope, signalConfig] of signalConfigs) {
+    const { exportConfig, processors } = signalConfig;
     // An empty `url` is a mistake, usually an unset env var, so it fails too.
     if (exportConfig?.url !== undefined) {
-      if (!parseExportUrl(exportConfig.url, scope)) {
+      const url = parseExportUrl(exportConfig.url, scope);
+      if (!url) {
         return INVALID_CONFIG_SDK;
       }
+      // The signal SDK adds an OTLP exporter for this URL. `href` is the form
+      // the browser reports for the request, except that Safari leaves a
+      // fragment out of it while other browsers keep it. A fragment is never
+      // sent, so export without it and the name matches everywhere.
+      url.hash = '';
+      signalConfig.exportConfig = { ...exportConfig, url: url.href };
+      exportUrls.push(url.href);
     } else if (!processors?.length && !hasConsoleExporter) {
       // The signal SDK would refuse to start with nothing to process
       diag.error(
@@ -225,6 +237,7 @@ export function startBrowserSdk(config: CombinedConfig): WebSdk {
     tracerProvider: tracesSdk?.tracerProvider,
     loggerProvider: logsSdk?.loggerProvider,
     propagator: tracesSdk?.propagator,
+    exportUrls,
   };
   let isShutdown = false;
 

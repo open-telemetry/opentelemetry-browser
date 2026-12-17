@@ -40,6 +40,7 @@ interface Resolved {
   tracer: Tracer;
   logger: Logger;
   propagator: TextMapPropagator;
+  exportUrls: readonly string[];
 }
 
 /**
@@ -165,6 +166,7 @@ export abstract class InstrumentationBase<ConfigType extends object = object>
       tracer: tracerProvider.getTracer(name, version),
       logger: loggerProvider.getLogger(name, version),
       propagator: deps?.propagator ?? propagation,
+      exportUrls: [...(deps?.exportUrls ?? [])],
     };
   }
 
@@ -239,6 +241,15 @@ export abstract class InstrumentationBase<ConfigType extends object = object>
    */
   protected get propagator(): TextMapPropagator {
     return this._requireResolved('propagator').propagator;
+  }
+
+  /**
+   * Throws until the first `enable()` succeeds. An instrumentation that
+   * observes network requests must skip requests to these URLs, so the SDK's
+   * own exports do not cause more telemetry.
+   */
+  protected get exportUrls(): readonly string[] {
+    return this._requireResolved('exportUrls').exportUrls;
   }
 
   /**

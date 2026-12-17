@@ -29,8 +29,8 @@ import type {
 export interface ExportConfig {
   /**
    * The full URL to send the signal's data to, used as is, for example
-   * `https://collector.example.com/v1/traces`. Without it, the SDK adds no
-   * OTLP exporter for the signal.
+   * `https://collector.example.com/v1/traces`. A fragment is dropped, as it is
+   * never sent. Without it, the SDK adds no OTLP exporter for the signal.
    *
    * @defaultValue undefined
    */
