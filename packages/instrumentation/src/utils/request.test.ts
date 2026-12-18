@@ -310,6 +310,25 @@ describe('getFetchBodyLength', () => {
     const requestBody = await req.text();
     expect(requestBody).toStrictEqual('hello=world');
   });
+
+  it('should read the exact byte length when receiving a request with a binary body', async () => {
+    const body = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    const req = new Request('https://example.com', {
+      method: 'POST',
+      body,
+    });
+
+    const length = await getFetchBodyLength(req);
+
+    // we got the correct length
+    expect(length).toBe(body.byteLength);
+
+    // AND the body is still readable and correct
+    const requestBody = new Uint8Array(await req.arrayBuffer());
+    expect(requestBody).toStrictEqual(body);
+  });
 });
 
 describe('normalizeHttpRequestMethod', () => {
