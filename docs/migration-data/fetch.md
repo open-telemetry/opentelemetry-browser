@@ -39,6 +39,19 @@ without creating a span, running request or completion hooks, injecting trace
 headers, or registering the request for timing correlation.
 `ResourceTimingInstrumentation` applies its own filters independently.
 
+## When the Fetch span ends
+
+For a successful response with a body, `FetchInstrumentation` returns the
+original response to the caller and reads a clone of the response body. The span
+ends when JavaScript observes the end of the cloned body stream, which can be
+after the `fetch()` promise resolves.
+
+`PerformanceResourceTiming.responseEnd` records when the browser finished
+receiving the response. A busy main thread can delay the stream completion
+callback beyond that timestamp. The span still ends when the cloned stream
+finishes if there is no Resource Timing entry, for example when the resource
+timing buffer is full.
+
 ## Timing data moves from span events to logs
 
 Register `ResourceTimingInstrumentation` and configure a logs pipeline. It emits
