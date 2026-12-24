@@ -7,8 +7,8 @@
  * - Please do NOT modify this file.
  */
 
-const PACKAGE_VERSION = '3.0.10'
-const INTEGRITY_CHECKSUM = '72d2d51b82f40f2ffe4e808c86c74c9a'
+const PACKAGE_VERSION = '3.0.13'
+const INTEGRITY_CHECKSUM = 'b71e2968b7bc7cd2b2b2da03bf1126f1'
 const IS_MOCKED_RESPONSE = Symbol('isMockedResponse')
 // Cache Storage is shared by the whole origin. Scope the cache name
 // to this registration so multiple workers do not overwrite each other.
@@ -437,10 +437,16 @@ async function resolveNavigationClient(event) {
   // Such a referrer does not tell the client at the root URL from any other.
   const isOriginReferrer = referrer === `${self.location.origin}/`
 
+  // A nested client (e.g. a page in an iframe) can only be
+  // the initiator if it has enabled mocking itself.
   const referrerClients = isOriginReferrer
     ? []
-    : topLevelClients.filter((client) => {
-        return getClientUrl(client) === referrer
+    : allClients.filter((client) => {
+        return (
+          (client.frameType === 'top-level' ||
+            activeClientIds.has(client.id)) &&
+          getClientUrl(client) === referrer
+        )
       })
 
   // The referrer cannot always be matched against the client
