@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-api-v0.4.0...browser-api-v0.4.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** update opentelemetry ([#632](https://github.com/open-telemetry/opentelemetry-browser/issues/632)) ([792d699](https://github.com/open-telemetry/opentelemetry-browser/commit/792d699bf0ca29c4af7ff1264d04cdf0f011b193))
+
 ## [0.4.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-api-v0.3.0...browser-api-v0.4.0) (2026-12-10)
 
 

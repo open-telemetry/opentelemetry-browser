@@ -1,6 +1,6 @@
 {
   "name": "@opentelemetry/browser-sdk",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "OpenTelemetry browser SDK package.",
   "keywords": [
     "opentelemetry",
@@ -60,7 +60,7 @@
     "test:coverage": "vitest --coverage"
   },
   "dependencies": {
-    "@opentelemetry/browser-api": "^0.4.0",
+    "@opentelemetry/browser-api": "^0.4.1",
     "@opentelemetry/core": "^3.2.0",
     "@opentelemetry/exporter-logs-otlp-http": "^0.303.0",
     "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
