@@ -64,8 +64,8 @@ export async function getFetchBodyLength(
     }
     /* eslint-enable baseline-js/use-baseline */
 
-    const text = await info.clone().text();
-    return getByteLength(text);
+    const buffer = await info.clone().arrayBuffer();
+    return buffer.byteLength;
   }
 }
 

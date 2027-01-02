@@ -1027,6 +1027,24 @@ describe('FetchInstrumentation', () => {
             body.length,
           );
         });
+
+        it('should measure the size with a Request object and a binary body', async () => {
+          const body = new Uint8Array([
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+          ]);
+          const url = getUrlForPath('/api/post');
+          await fetch(
+            new Request(url, {
+              method: 'POST',
+              body,
+            }),
+          ).then((r) => r.json());
+
+          const span = await waitForSpan(url);
+          expect(span.attributes[ATTR_HTTP_REQUEST_BODY_SIZE]).toEqual(
+            body.byteLength,
+          );
+        });
       });
     });
 
