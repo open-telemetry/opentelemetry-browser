@@ -10,10 +10,63 @@ import {
 } from '@opentelemetry/sdk-logs';
 import { describe, expect, it } from 'vitest';
 import { DocumentLogRecordProcessor } from './DocumentLogRecordProcessor.ts';
+import { LocationDocumentProvider } from './LocationDocumentProvider.ts';
 
 const DOCUMENT_URL = 'https://example.com/checkout?step=2';
 
 describe('DocumentLogRecordProcessor', () => {
+  it('preserves and sanitizes a URL captured at click time', () => {
+    const exporter = new InMemoryLogRecordExporter();
+    const documentProvider = new LocationDocumentProvider({
+      sanitizeUrl: (url) => url.replace(/token=[^&]+/, 'token=REDACTED'),
+    });
+    const provider = new LoggerProvider({
+      processors: [
+        new DocumentLogRecordProcessor(documentProvider),
+        new SimpleLogRecordProcessor({ exporter }),
+      ],
+    });
+
+    provider.getLogger('document-testing').emit({
+      attributes: {
+        'browser.document.url.full': 'https://example.com/before?token=secret',
+      },
+    });
+
+    expect(
+      exporter.getFinishedLogRecords()[0]?.attributes[
+        'browser.document.url.full'
+      ],
+    ).toBe('https://example.com/before?token=REDACTED');
+  });
+
+  it('drops a captured URL when sanitization fails', () => {
+    const exporter = new InMemoryLogRecordExporter();
+    const documentProvider = new LocationDocumentProvider({
+      sanitizeUrl: () => {
+        throw new Error('redaction failed');
+      },
+    });
+    const provider = new LoggerProvider({
+      processors: [
+        new DocumentLogRecordProcessor(documentProvider),
+        new SimpleLogRecordProcessor({ exporter }),
+      ],
+    });
+
+    provider.getLogger('document-testing').emit({
+      attributes: {
+        'browser.document.url.full': 'https://example.com/before?token=secret',
+      },
+    });
+
+    expect(
+      exporter.getFinishedLogRecords()[0]?.attributes[
+        'browser.document.url.full'
+      ],
+    ).toBeUndefined();
+  });
+
   it('adds browser.document.url.full attribute', () => {
     const expectedAttributes = {
       'browser.document.url.full': DOCUMENT_URL,

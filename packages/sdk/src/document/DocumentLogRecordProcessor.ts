@@ -23,9 +23,17 @@ export class DocumentLogRecordProcessor implements LogRecordProcessor {
   }
 
   onEmit(logRecord: ReadWriteLogRecord, _context?: Context | undefined): void {
-    const documentUrl = this._documentProvider?.getDocumentUrl();
+    const capturedUrl = logRecord.attributes[ATTR_BROWSER_DOCUMENT_URL_FULL];
+    const documentUrl =
+      typeof capturedUrl === 'string'
+        ? this._documentProvider?.getDocumentUrlFor
+          ? this._documentProvider.getDocumentUrlFor(capturedUrl)
+          : capturedUrl
+        : this._documentProvider?.getDocumentUrl();
     if (documentUrl) {
       logRecord.setAttribute(ATTR_BROWSER_DOCUMENT_URL_FULL, documentUrl);
+    } else if (typeof capturedUrl === 'string') {
+      delete logRecord.attributes[ATTR_BROWSER_DOCUMENT_URL_FULL];
     }
   }
 
