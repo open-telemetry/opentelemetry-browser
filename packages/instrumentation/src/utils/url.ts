@@ -30,6 +30,10 @@ const SENSITIVE_PARAMS = [
   'X-Goog-Signature',
 ];
 
+const SENSITIVE_PARAMS_LOWER = new Set(
+  SENSITIVE_PARAMS.map((param) => param.toLowerCase()),
+);
+
 /**
  * Default URL sanitization function that redacts credentials and sensitive query parameters.
  * This is the default implementation used when no custom sanitizeUrl callback is provided.
@@ -44,9 +48,9 @@ export function defaultSanitizeUrl(url: string): string {
       urlObj.username = 'REDACTED';
       urlObj.password = 'REDACTED';
     }
-    for (const param of SENSITIVE_PARAMS) {
-      if (urlObj.searchParams.has(param)) {
-        urlObj.searchParams.set(param, 'REDACTED');
+    for (const key of new Set(urlObj.searchParams.keys())) {
+      if (SENSITIVE_PARAMS_LOWER.has(key.toLowerCase())) {
+        urlObj.searchParams.set(key, 'REDACTED');
       }
     }
     return urlObj.toString();

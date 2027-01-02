@@ -24,6 +24,49 @@ describe('defaultSanitizeUrl', () => {
       defaultSanitizeUrl(`https://example.test/file?${param}=abc&color=blue`),
     ).toBe(`https://example.test/file?${param}=REDACTED&color=blue`);
   });
+
+  it.each([
+    ['https://x.example/a?Token=t', 'https://x.example/a?Token=REDACTED'],
+    [
+      'https://x.example/a?x-amz-signature=s',
+      'https://x.example/a?x-amz-signature=REDACTED',
+    ],
+    ['https://x.example/a?API_KEY=k', 'https://x.example/a?API_KEY=REDACTED'],
+    [
+      'https://x.example/a?Signature=s',
+      'https://x.example/a?Signature=REDACTED',
+    ],
+    [
+      'https://x.example/a?KEY=k&Session=s&normal=1#sec',
+      'https://x.example/a?KEY=REDACTED&Session=REDACTED&normal=1#sec',
+    ],
+    ['/a?Token=t', '/a?Token=REDACTED'],
+    ['/a?x-amz-signature=s', '/a?x-amz-signature=REDACTED'],
+    ['/a?API_KEY=k', '/a?API_KEY=REDACTED'],
+    ['/a?Signature=s', '/a?Signature=REDACTED'],
+  ])(
+    'should redact sensitive query params case-insensitively for %s',
+    (input, expected) => {
+      expect(defaultSanitizeUrl(input)).toBe(expected);
+    },
+  );
+
+  it('should redact duplicate sensitive query params with different casing', () => {
+    expect(
+      defaultSanitizeUrl('https://x.example/a?Token=t1&token=t2&normal=1'),
+    ).toBe('https://x.example/a?Token=REDACTED&token=REDACTED&normal=1');
+  });
+
+  it('should redact percent-encoded mixed-case sensitive query params', () => {
+    expect(defaultSanitizeUrl('https://x.example/a?%54oken=t')).toBe(
+      'https://x.example/a?Token=REDACTED',
+    );
+  });
+
+  it('should leave non-sensitive parameters with similar prefixes unchanged', () => {
+    const url = 'https://x.example/a?tokenizer=ok&author=jane';
+    expect(defaultSanitizeUrl(url)).toBe(url);
+  });
 });
 
 describe('sanitizeScriptUrls', () => {
