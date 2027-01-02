@@ -72,9 +72,16 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
           return original.apply(this, args);
         }
 
-        // Reference to the Span in case there is an exception after creating it (wil not end)
-        // It will be used to keep the Map only with the Spans that will be ended
+        // Reference to the Span in case there is an exception after creating it,
+        // so the fallback below can still end it
         let trucatedSpan: Span | undefined;
+        // `original` runs at most once: `called` is set before calling it and
+        // `result` once it returned, so the fallback below never repeats it.
+        let called = false;
+        let result: { value: Promise<Response> } | undefined;
+        // The merge below consumes the caller's Request body, so the fallback
+        // sends the merged Request instead.
+        let fallbackArgs = args;
         try {
           const instrConfig = instrumentation._config;
           const url = parseUrl(
@@ -83,6 +90,7 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
 
           const shouldIgnoreUrl = matchesUrl(url, instrConfig.ignoreUrls);
           if (shouldIgnoreUrl) {
+            called = true;
             return original.apply(this, args);
           }
 
@@ -97,6 +105,9 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
             options = args[1] != null ? new Request(args[0], args[1]) : args[0];
           } else {
             options = args[1] || {};
+          }
+          if (options instanceof Request) {
+            fallbackArgs = [options];
           }
 
           const createdSpan = instrumentation._createSpan(url, options);
@@ -239,24 +250,43 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
             instrumentation._callRequestHook(createdSpan, options);
             options = instrumentation._addHeaders(options, url, fetchContext);
 
-            return original
-              .apply(
-                globalThis,
-                options instanceof Request ? [options] : [url, options],
-              )
-              .then(
-                onSuccess.bind(globalThis, createdSpan),
-                onError.bind(globalThis, createdSpan),
-              );
+            called = true;
+            try {
+              result = {
+                value: original.apply(
+                  globalThis,
+                  options instanceof Request ? [options] : [url, options],
+                ),
+              };
+            } catch (error) {
+              // Native fetch never throws synchronously, but a wrapper or mock
+              // may. End the span like a rejection, which rethrows the error.
+              onError(createdSpan, error as FetchError);
+            }
+            // Throws if `original` returned a non-thenable, see the catch below.
+            return result.value.then(
+              onSuccess.bind(globalThis, createdSpan),
+              onError.bind(globalThis, createdSpan),
+            );
           });
         } catch (e: unknown) {
+          // `original` threw: pass its error on, as uninstrumented fetch would.
+          if (called && !result) {
+            throw e;
+          }
           instrumentation._diag.error('Failed to instrument fetch request', e);
         }
-        // Remove the span if it was created and stored before the exception
+        // End the span if it was created before the exception, without
+        // registering a resource: its timing does not cover the request.
         if (trucatedSpan) {
           instrumentation._spanResources.delete(trucatedSpan);
+          // The status is left unset: the request itself has not failed (it is
+          // sent below, or `original` returned a non-thenable whose outcome is
+          // unknown), and the instrumentation failure is logged above.
+          instrumentation._endSpan(trucatedSpan);
         }
-        return original.apply(this, args);
+        // `original` returned a non-thenable: return it unchanged.
+        return result ? result.value : original.apply(this, fallbackArgs);
       };
     };
   }
