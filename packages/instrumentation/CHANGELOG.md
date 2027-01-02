@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.16.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.15.0...browser-instrumentation-v0.16.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **errors:** type the hook's error argument as an object with a string message ([#602](https://github.com/open-telemetry/opentelemetry-browser/issues/602))
+
+### Features
+
+* **instrumentation:** add cause to FetchError for body read failures ([#619](https://github.com/open-telemetry/opentelemetry-browser/issues/619)) ([e3f715b](https://github.com/open-telemetry/opentelemetry-browser/commit/e3f715bdba5ebb812ee31448f9c30a649a36cdaa))
+
+
+### Bug Fixes
+
+* **deps:** update dependencies ([#613](https://github.com/open-telemetry/opentelemetry-browser/issues/613)) ([b3cd357](https://github.com/open-telemetry/opentelemetry-browser/commit/b3cd357bf3a633146c6fcdd768685153f96ac290))
+* **deps:** update dependencies ([#626](https://github.com/open-telemetry/opentelemetry-browser/issues/626)) ([673f5d6](https://github.com/open-telemetry/opentelemetry-browser/commit/673f5d6b35b53eead4946b70df3631ff29bd5621))
+* **deps:** update opentelemetry ([#632](https://github.com/open-telemetry/opentelemetry-browser/issues/632)) ([792d699](https://github.com/open-telemetry/opentelemetry-browser/commit/792d699bf0ca29c4af7ff1264d04cdf0f011b193))
+* **errors:** type the hook's error argument as an object with a string message ([#602](https://github.com/open-telemetry/opentelemetry-browser/issues/602)) ([b76311a](https://github.com/open-telemetry/opentelemetry-browser/commit/b76311a8328a1418777a4884e9f8cb919f2bc0a3))
+* **instrumentation:** measure merged `Request` body size when passing `Request` and `init` ([#615](https://github.com/open-telemetry/opentelemetry-browser/issues/615)) ([8c9ff43](https://github.com/open-telemetry/opentelemetry-browser/commit/8c9ff43d30e9ce00637189d147247a2edcbc6329))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @opentelemetry/browser-api bumped from ^0.4.0 to ^0.4.1
+
 ## [0.15.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-instrumentation-v0.14.0...browser-instrumentation-v0.15.0) (2026-12-11)
 
 

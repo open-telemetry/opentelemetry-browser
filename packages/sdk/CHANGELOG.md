@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.11.1](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-sdk-v0.11.0...browser-sdk-v0.11.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** update opentelemetry ([#632](https://github.com/open-telemetry/opentelemetry-browser/issues/632)) ([792d699](https://github.com/open-telemetry/opentelemetry-browser/commit/792d699bf0ca29c4af7ff1264d04cdf0f011b193))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @opentelemetry/browser-api bumped from ^0.4.0 to ^0.4.1
+
 ## [0.11.0](https://github.com/open-telemetry/opentelemetry-browser/compare/browser-sdk-v0.10.0...browser-sdk-v0.11.0) (2026-12-10)
 
 
