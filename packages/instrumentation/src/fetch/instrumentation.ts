@@ -177,6 +177,7 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
                           name: error?.name,
                           message: error?.message,
                           status: response.status,
+                          cause: error,
                         });
                       } catch (e) {
                         instrumentation._diag.error(

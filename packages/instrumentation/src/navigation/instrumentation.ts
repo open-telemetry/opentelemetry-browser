@@ -21,10 +21,7 @@ import type {
 import { isHashChange } from './utils.ts';
 
 type ChangeState =
-  | 'pushState'
-  | 'replaceState'
-  | 'popstate'
-  | 'currententrychange';
+  'pushState' | 'replaceState' | 'popstate' | 'currententrychange';
 
 interface NavigationApiEntry {
   url?: string;

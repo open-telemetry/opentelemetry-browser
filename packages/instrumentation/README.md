@@ -696,6 +696,12 @@ new FetchInstrumentation({
 [http-methods]:
   https://opentelemetry.io/docs/specs/semconv/registry/attributes/http/#http-request-method
 
+The `result` passed to `applyCustomAttributesOnSpan` is the `Response` returned
+to the caller when the request succeeds. When `fetch()` rejects, it is the
+rejection value itself. When reading the response body fails, it is a
+`FetchError` with the response's `status`, the error's `name` and `message`, and
+the original error as `cause`.
+
 See [Sharing fetch and XHR hooks](#sharing-fetch-and-xhr-hooks) to reuse
 callbacks across both instrumentations.
 
