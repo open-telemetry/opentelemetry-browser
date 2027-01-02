@@ -124,7 +124,9 @@ export class WebVitalsInstrumentation extends InstrumentationBase<WebVitalsInstr
     const navigationEntry = metric.attribution.navigationEntry;
     const activationStart =
       navigationEntry && 'activationStart' in navigationEntry
-        ? navigationEntry.activationStart
+        ? // Not in every browser, so checked with `in` first.
+          // eslint-disable-next-line baseline-js/use-baseline
+          navigationEntry.activationStart
         : 0;
     return (metric.navigationStartTime || activationStart || 0) + metric.value;
   }
