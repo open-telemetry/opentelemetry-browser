@@ -149,7 +149,7 @@ describe('fetch instrumentation migration parity', () => {
 
     assertEquivalentRequestAttributes(oldSpan, newSpan);
     assertEquivalentOutcomeAttributes(oldSpan, newSpan);
-    expect(newSpan.status.code).toBe(0); // SpanStatusCode.UNSET
+    expect(newSpan.status.code).toBeUndefined(); // UNSET, omitted as the proto3 default
   });
 
   it('produces equivalent spans for a non-2xx server response', async () => {
@@ -165,7 +165,7 @@ describe('fetch instrumentation migration parity', () => {
 
     assertEquivalentRequestAttributes(oldSpan, newSpan);
     assertEquivalentOutcomeAttributes(oldSpan, newSpan);
-    expect(newSpan.status.code).toBe(0); // SpanStatusCode.UNSET
+    expect(newSpan.status.code).toBeUndefined(); // UNSET, omitted as the proto3 default
   });
 
   it('produces equivalent spans for an intentional abort', async () => {
@@ -177,8 +177,8 @@ describe('fetch instrumentation migration parity', () => {
     // intentional abort. The only divergence is old's bogus
     // `http.response.status_code: 0` (see compare-spans.ts), which the new
     // instrumentation correctly leaves unset.
-    expect(oldSpan.status.code).toBe(0); // SpanStatusCode.UNSET
-    expect(newSpan.status.code).toBe(0);
+    expect(oldSpan.status.code).toBeUndefined(); // UNSET, omitted as the proto3 default
+    expect(newSpan.status.code).toBeUndefined(); // UNSET, omitted as the proto3 default
     expect(attrOf(oldSpan, ATTR_ERROR_TYPE)).toEqual({});
     expect(attrOf(newSpan, ATTR_ERROR_TYPE)).toEqual({});
     expect(attrOf(oldSpan, ATTR_HTTP_RESPONSE_STATUS_CODE)).toEqual({
@@ -195,7 +195,7 @@ describe('fetch instrumentation migration parity', () => {
     // Old: never classifies a network error as an error -- `_endSpan` only
     // sets ERROR status/error.type when the synthetic `status` is >= 400,
     // and a failed fetch always synthesizes `status: 0`.
-    expect(oldSpan.status.code).toBe(0); // SpanStatusCode.UNSET
+    expect(oldSpan.status.code).toBeUndefined(); // UNSET, omitted as the proto3 default
     expect(attrOf(oldSpan, ATTR_HTTP_RESPONSE_STATUS_CODE)).toEqual({
       intValue: 0,
     });
@@ -217,7 +217,7 @@ describe('fetch instrumentation migration parity', () => {
     // Old has no concept of a timeout distinct from an abort: both
     // synthesize `status: 0` and never reach the `>= 400` check in
     // `_endSpan`.
-    expect(oldSpan.status.code).toBe(0); // SpanStatusCode.UNSET
+    expect(oldSpan.status.code).toBeUndefined(); // UNSET, omitted as the proto3 default
     expect(attrOf(oldSpan, ATTR_HTTP_RESPONSE_STATUS_CODE)).toEqual({
       intValue: 0,
     });

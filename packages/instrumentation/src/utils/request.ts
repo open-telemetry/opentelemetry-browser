@@ -175,27 +175,44 @@ function getFormDataSize(formData: FormData): number {
   return size;
 }
 
-const DEFAULT_KNOWN_METHODS = {
-  CONNECT: true,
-  DELETE: true,
-  GET: true,
-  HEAD: true,
-  OPTIONS: true,
-  PATCH: true,
-  POST: true,
-  PUT: true,
-  TRACE: true,
-  // QUERY from https://datatracker.ietf.org/doc/draft-ietf-httpbis-safe-method-w-body/
-  QUERY: true,
-};
+const DEFAULT_KNOWN_METHODS = [
+  'CONNECT',
+  'DELETE',
+  'GET',
+  'HEAD',
+  'OPTIONS',
+  'PATCH',
+  'POST',
+  'PUT',
+  'QUERY',
+  'TRACE',
+];
+
 /**
- * Normalize an HTTP request method string per `http.request.method` spec
- * https://github.com/open-telemetry/semantic-conventions/blob/main/docs/http/http-spans.md#http-client-span
+ * Maps `method` to its entry in `knownMethods` (default: the RFC 9110 methods
+ * plus PATCH and QUERY), or to `_OTHER`. An exact match wins; otherwise the
+ * first case-insensitive match is returned, so the attribute carries the
+ * configured spelling.
+ * https://github.com/open-telemetry/semantic-conventions/blob/main/docs/registry/attributes/http.md#http-request-method
  */
-export function normalizeHttpRequestMethod(method: string): string {
-  const methUpper = method.toUpperCase();
-  if (Object.hasOwn(DEFAULT_KNOWN_METHODS, methUpper)) {
-    return methUpper;
+export function normalizeHttpRequestMethod(
+  method: string,
+  knownMethods: readonly string[] = DEFAULT_KNOWN_METHODS,
+): string {
+  if (knownMethods.includes(method)) {
+    return method;
   }
-  return '_OTHER';
+  const upper = method.toUpperCase();
+  return (
+    knownMethods.find((known) => known.toUpperCase() === upper) ?? '_OTHER'
+  );
+}
+
+/**
+ * Span name for an HTTP client span. `method` must already be normalized;
+ * `_OTHER` becomes `HTTP`.
+ * https://github.com/open-telemetry/semantic-conventions/blob/main/docs/http/http-spans.md#name
+ */
+export function getHttpClientSpanName(method: string): string {
+  return method === '_OTHER' ? 'HTTP' : method;
 }

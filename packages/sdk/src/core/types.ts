@@ -12,6 +12,7 @@ import type {
   TracerProvider,
 } from '@opentelemetry/api';
 import type { Instrumentation } from '@opentelemetry/browser-api';
+import type { Resource, ResourceDetector } from '@opentelemetry/resources';
 import type {
   LogRecordLimits,
   LogRecordProcessor,
@@ -23,20 +24,34 @@ import type {
 } from '@opentelemetry/sdk-trace';
 
 /**
- * Export configuration. Can be used globally or per signal
+ * Export configuration of a signal.
  */
 export interface ExportConfig {
   /**
-   * URL to send the data. For signal specific exports you might need to
-   * specify the signal path like `/v1/traces`. Default values depend on where
-   * this config is defined:
-   * - globally: the default is http://localhost:4318
-   * - logs: the default is http://localhost:4318/v1/logs
-   * - traces: the default is http://localhost:4318/v1/traces
+   * The full URL to send the signal's data to, used as is, for example
+   * `https://collector.example.com/v1/traces`. Without it, the SDK adds no
+   * OTLP exporter for the signal.
+   *
+   * @defaultValue undefined
    */
   url?: string;
   /**
    * Headers to be sent in each export request.
+   *
+   * @defaultValue undefined
+   */
+  headers?: Record<string, string>;
+}
+
+/**
+ * Export configuration shared by all signals in `startBrowserSdk`. Each signal
+ * sets its own URL in its `exportConfig`.
+ */
+export interface RootExportConfig {
+  /**
+   * Headers sent with every signal's export requests. When a signal's
+   * `exportConfig.headers` sets the same header name, in any case, the
+   * signal's value is used.
    *
    * @defaultValue undefined
    */
@@ -117,11 +132,28 @@ export interface CommonConfig {
 }
 
 /**
+ * Common configuration of the signal SDKs. A pre-built `resource` is used
+ * unchanged, so it cannot be combined with `serviceName`, `serviceVersion` or
+ * `resourceAttributes`. Pass the same resource to `startLogsSdk` and
+ * `startTracesSdk` to share it.
+ */
+type SignalCommonConfig = CommonConfig &
+  (
+    | { resource?: undefined }
+    | {
+        resource: Resource;
+        serviceName?: never;
+        serviceVersion?: never;
+        resourceAttributes?: never;
+      }
+  );
+
+/**
  * Utility functions to extract the configurations from the factory
  * functions and remove the common properties (which will be already
  * available at the config root)
  */
-export type RemoveCommonProps<T> = Omit<T, keyof CommonConfig>;
+export type RemoveCommonProps<T> = Omit<T, keyof CommonConfig | 'resource'>;
 
 /**
  * Root configuration options when SDKs are combined into a single
@@ -131,6 +163,15 @@ export type RemoveCommonProps<T> = Omit<T, keyof CommonConfig>;
  * here to avoid type collision.
  */
 export type RootConfig = CommonConfig & {
+  /**
+   * Resource detectors to run once for all signals. Later detectors take
+   * precedence over earlier ones. Explicit resource attributes take precedence
+   * over detected attributes.
+   * Startup does not wait for asynchronous resource attributes.
+   *
+   * @defaultValue undefined
+   */
+  resourceDetectors?: ResourceDetector[];
   /**
    * Set `enabled: false` to start the SDK without enabling the
    * instrumentations, for example until the user gives consent. Call
@@ -154,11 +195,10 @@ export type RootConfig = CommonConfig & {
    */
   batchProcessorConfig?: BatchProcessorConfig;
   /**
-   * Configuration for exporters. If defined it will be applied to the
-   * exporters of the `BatchSpanProcessor` and `BatchLogRecordProcessor`
-   * unless signal specific configuration is set for the signal.
+   * Export configuration shared by all signals. Set each signal's URL in
+   * `logs.exportConfig.url` and `traces.exportConfig.url`.
    */
-  exportConfig?: ExportConfig;
+  exportConfig?: RootExportConfig;
   // TODO: to be discussed in Browser SIG
   // Basic options that could translate to more complex ones
   // in specific signals like
@@ -167,7 +207,7 @@ export type RootConfig = CommonConfig & {
   // sampleRate?: number;
 };
 
-export type LogsConfig = CommonConfig & {
+export type LogsConfig = SignalCommonConfig & {
   /**
    * Configuration for the LogRecord processor.
    */
@@ -191,7 +231,7 @@ export type LogsConfig = CommonConfig & {
   processors?: LogRecordProcessor[];
 };
 
-export type TracesConfig = CommonConfig & {
+export type TracesConfig = SignalCommonConfig & {
   // Context and Propagation
   /**
    * Manager use to carry context accross function boundaries. Ignored when
@@ -245,6 +285,8 @@ export type TracesConfig = CommonConfig & {
 };
 
 export interface WebSdk {
+  /** The shared resource. `undefined` when the configuration is invalid. */
+  resource?: Resource;
   /**
    * `true` when the SDK refused to start because its configuration is invalid
    * — e.g. a malformed export URL or no usable processors. Left `undefined` on
@@ -272,6 +314,8 @@ export interface WebSdk {
  * The result of `startTracesSdk`.
  */
 export interface TracesSdk {
+  /** The resource. `undefined` when the configuration is invalid. */
+  resource?: Resource;
   /** `true` when the SDK refused to start because its configuration is invalid. */
   invalidConfig?: boolean;
   /** The tracer provider. `undefined` when the configuration is invalid. */
@@ -286,6 +330,8 @@ export interface TracesSdk {
  * The result of `startLogsSdk`.
  */
 export interface LogsSdk {
+  /** The resource. `undefined` when the configuration is invalid. */
+  resource?: Resource;
   /** `true` when the SDK refused to start because its configuration is invalid. */
   invalidConfig?: boolean;
   /** The logger provider. `undefined` when the configuration is invalid. */

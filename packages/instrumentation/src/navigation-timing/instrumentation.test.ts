@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { Logger } from '@opentelemetry/api';
+import type { Logger, Span } from '@opentelemetry/api';
 import { hrTime } from '@opentelemetry/core';
 import type { InMemoryLogRecordExporter } from '@opentelemetry/sdk-logs';
 import {
@@ -16,6 +16,10 @@ import {
   vi,
 } from 'vitest';
 import { enableForTest, setupTestLogExporter } from '#utils/test';
+import {
+  clearDocumentLoadContext,
+  setDocumentLoadContext,
+} from '../document-load/context.ts';
 import { NavigationTimingInstrumentation } from './instrumentation.ts';
 import {
   ATTR_NAVIGATION_CONNECT_END,
@@ -64,6 +68,7 @@ describe('NavigationTimingInstrumentation', () => {
 
   afterEach(() => {
     instrumentation.disable();
+    clearDocumentLoadContext();
     inMemoryExporter.reset();
     document.body.innerHTML = '';
     restoreReadyState?.();
@@ -165,6 +170,52 @@ describe('NavigationTimingInstrumentation', () => {
     expect(logs.length).toBe(1);
     expect(logs[0]?.eventName).toBe(NAVIGATION_TIMING_EVENT_NAME);
     expect(logs[0]?.attributes[ATTR_NAVIGATION_LOAD_EVENT_END]).toBe(456);
+  });
+
+  it('should attach the document load span context when one is stored', () => {
+    setReadyState('complete');
+    const TRACE_ID = '1aa6c4e2912022f20cc0f30e1cce1902';
+    const SPAN_ID = '6e65f4fc04c216ec';
+    const span = {
+      spanContext: () => ({ traceId: TRACE_ID, spanId: SPAN_ID }),
+    } as Span;
+    setDocumentLoadContext(span, {
+      startPerfNow: 0,
+      endPerfNow: 456,
+    });
+    getEntriesByTypeSpy.mockReturnValueOnce([
+      {
+        name: 'https://example.test/',
+        entryType: 'navigation',
+        type: 'navigate',
+        loadEventEnd: 456,
+      },
+    ]);
+
+    enableForTest(instrumentation);
+
+    const logs = getNavigationTimingLogs();
+    expect(logs.length).toBe(1);
+    expect(logs[0]?.spanContext?.traceId).toBe(TRACE_ID);
+    expect(logs[0]?.spanContext?.spanId).toBe(SPAN_ID);
+  });
+
+  it('should emit without a span context when no document load is stored', () => {
+    setReadyState('complete');
+    getEntriesByTypeSpy.mockReturnValueOnce([
+      {
+        name: 'https://example.test/',
+        entryType: 'navigation',
+        type: 'navigate',
+        loadEventEnd: 456,
+      },
+    ]);
+
+    enableForTest(instrumentation);
+
+    const logs = getNavigationTimingLogs();
+    expect(logs.length).toBe(1);
+    expect(logs[0]?.spanContext).toBeUndefined();
   });
 
   it('should emit after load when enabled by default and page is still loading', () => {

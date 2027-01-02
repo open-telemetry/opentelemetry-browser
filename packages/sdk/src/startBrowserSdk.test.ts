@@ -6,7 +6,16 @@
 import type { ProxyTracerProvider } from '@opentelemetry/api';
 import { context, diag, logs, propagation, trace } from '@opentelemetry/api';
 import type { Instrumentation } from '@opentelemetry/browser-api';
-import { SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
+import { defaultResource, detectResources } from '@opentelemetry/resources';
+import {
+  InMemoryLogRecordExporter,
+  SimpleLogRecordProcessor,
+} from '@opentelemetry/sdk-logs';
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  TracerProvider,
+} from '@opentelemetry/sdk-trace';
 import type { MockInstance } from 'vitest';
 import {
   afterAll,
@@ -17,8 +26,10 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { WebSdk } from './core/types.ts';
+import type { TracesConfig, WebSdk } from './core/types.ts';
+import { startLogsSdk } from './logs/startLogsSdk.ts';
 import { quickStartBrowserSdk, startBrowserSdk } from './startBrowserSdk.ts';
+import { startTracesSdk } from './traces/startTracesSdk.ts';
 
 // Arrange
 const SCHEDULE_DELAY = 10;
@@ -53,6 +64,14 @@ function createFakeInstrumentation(instrumentationName = 'fake') {
     isEnabled: vi.fn(),
   } satisfies Instrumentation;
 }
+
+const LOGS_URL = 'http://localhost:4318/v1/logs';
+const TRACES_URL = 'http://localhost:4318/v1/traces';
+// There is no default export URL, so each signal sets its own
+const SIGNAL_EXPORTS = {
+  logs: { exportConfig: { url: LOGS_URL } },
+  traces: { exportConfig: { url: TRACES_URL } },
+};
 
 describe('startBrowserSdk', () => {
   // `status` is required, or the OTLP exporter reports every export as failed
@@ -91,13 +110,12 @@ describe('startBrowserSdk', () => {
   it('should not start if an invalid URL is provided', async () => {
     // Act
     browserSdk = startBrowserSdk({
-      exportConfig: {
-        url: 'this_is_not_an_URL',
-      },
       // NOTE: we set a short delay to speed up tests and avoid test timeouts
       batchProcessorConfig: {
         scheduledDelayMillis: SCHEDULE_DELAY,
       },
+      logs: { exportConfig: { url: 'this_is_not_an_URL' } },
+      traces: { exportConfig: { url: TRACES_URL } },
     });
     logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
     trace.getTracer('traces-sdk-test').startSpan('test').end();
@@ -106,7 +124,9 @@ describe('startBrowserSdk', () => {
     // Assert
     expect(browserSdk.invalidConfig).toStrictEqual(true);
     expect(diagErrorSpy).toHaveBeenCalled();
-    expect(diagErrorSpy.mock.lastCall?.[0]).toMatch(/Browser SDK won't start/);
+    expect(diagErrorSpy.mock.lastCall?.[0]).toMatch(
+      /Invalid OTLP export URL "this_is_not_an_URL". Logs SDK won't start/,
+    );
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -156,6 +176,7 @@ describe('startBrowserSdk', () => {
     try {
       // Act
       browserSdk = startBrowserSdk({
+        ...SIGNAL_EXPORTS,
         // NOTE: we set a short delay to speed up tests and avoid test timeouts
         batchProcessorConfig: {
           scheduledDelayMillis: SCHEDULE_DELAY,
@@ -172,6 +193,9 @@ describe('startBrowserSdk', () => {
 
     // Assert
     expect(browserSdk.invalidConfig).toBeFalsy();
+    expect(browserSdk.resource?.attributes).toEqual(
+      defaultResource().attributes,
+    );
     expect(fetchSpy).toHaveBeenCalledTimes(2);
     expect(diagErrorSpy).not.toHaveBeenCalled();
   });
@@ -179,6 +203,7 @@ describe('startBrowserSdk', () => {
   it('should use the default configuration for batch processor', async () => {
     // Act
     browserSdk = startBrowserSdk({
+      ...SIGNAL_EXPORTS,
       // NOTE: we set a short delay to speed up tests and avoid test timeouts
       batchProcessorConfig: {
         scheduledDelayMillis: SCHEDULE_DELAY,
@@ -193,15 +218,189 @@ describe('startBrowserSdk', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2);
     expect(diagErrorSpy).not.toHaveBeenCalled();
     expect(
-      fetchSpy.mock.calls.find(
-        (args) => args[0] === 'http://localhost:4318/v1/logs',
-      ),
+      fetchSpy.mock.calls.find((args) => args[0] === LOGS_URL),
     ).toBeDefined();
     expect(
-      fetchSpy.mock.calls.find(
-        (args) => args[0] === 'http://localhost:4318/v1/traces',
-      ),
+      fetchSpy.mock.calls.find((args) => args[0] === TRACES_URL),
     ).toBeDefined();
+  });
+
+  it('sends the root headers with every signal, and a header the signal sets in any case wins', async () => {
+    // Act
+    browserSdk = startBrowserSdk({
+      exportConfig: { headers: { authorization: 'root', 'x-root': 'root' } },
+      batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
+      logs: {
+        exportConfig: { url: LOGS_URL, headers: { Authorization: 'logs' } },
+      },
+      traces: { exportConfig: { url: TRACES_URL } },
+    });
+    logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
+    trace.getTracer('traces-sdk-test').startSpan('test').end();
+    await new Promise((r) => setTimeout(r, SCHEDULE_DELAY + 5));
+
+    // Assert
+    const headersFor = (url: string) =>
+      fetchSpy.mock.calls.find((args) => args[0] === url)?.[1]?.headers;
+    expect(headersFor(LOGS_URL)).toMatchObject({
+      Authorization: 'logs',
+      'x-root': 'root',
+    });
+    expect(headersFor(LOGS_URL)).not.toHaveProperty('authorization');
+    expect(headersFor(TRACES_URL)).toMatchObject({
+      authorization: 'root',
+      'x-root': 'root',
+    });
+  });
+
+  it('sends the root headers with a signal that has processors and its own URL', async () => {
+    // Act
+    browserSdk = startBrowserSdk({
+      exportConfig: { headers: { 'x-root': 'root' } },
+      logs: {
+        processors: [
+          new SimpleLogRecordProcessor({
+            exporter: new InMemoryLogRecordExporter(),
+          }),
+        ],
+        exportConfig: { url: LOGS_URL },
+      },
+      traces: {
+        processors: [
+          new SimpleSpanProcessor({ exporter: new InMemorySpanExporter() }),
+        ],
+        exportConfig: { url: TRACES_URL },
+      },
+    });
+    logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
+    trace.getTracer('traces-sdk-test').startSpan('test').end();
+    // The root batch config is not pushed down with custom processors, so
+    // flush through shutdown instead of waiting for the batch delay
+    await browserSdk.shutdown();
+
+    // Assert
+    expect(fetchSpy.mock.calls.map((args) => args[0]).sort()).toEqual([
+      LOGS_URL,
+      TRACES_URL,
+    ]);
+    for (const args of fetchSpy.mock.calls) {
+      expect(args[1]?.headers).toMatchObject({ 'x-root': 'root' });
+    }
+  });
+
+  it('does not start without a signal, such as with a URL set at the root', async () => {
+    // Act
+    browserSdk = startBrowserSdk({
+      // @ts-expect-error the root exportConfig has no `url`
+      exportConfig: { url: 'http://otlp-signal-endpoint:4318' },
+      batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
+    });
+    logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
+    trace.getTracer('traces-sdk-test').startSpan('test').end();
+    await new Promise((r) => setTimeout(r, SCHEDULE_DELAY + 5));
+
+    // Assert
+    expect(browserSdk.invalidConfig).toStrictEqual(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(diagErrorSpy.mock.calls.map((args) => args[0])).toEqual([
+      expect.stringMatching(/No signal configured/),
+    ]);
+  });
+
+  it('starts only the signals it is given', async () => {
+    // Arrange
+    const diagWarnSpy = vi.spyOn(diag, 'warn');
+
+    try {
+      // Act
+      browserSdk = startBrowserSdk({
+        batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
+        traces: { exportConfig: { url: TRACES_URL } },
+      });
+      logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
+      trace.getTracer('traces-sdk-test').startSpan('test').end();
+      await new Promise((r) => setTimeout(r, SCHEDULE_DELAY + 5));
+
+      // Assert
+      expect(browserSdk.invalidConfig).toBeUndefined();
+      expect(fetchSpy.mock.calls.map((args) => args[0])).toEqual([TRACES_URL]);
+      expect(diagErrorSpy).not.toHaveBeenCalled();
+      expect(diagWarnSpy).not.toHaveBeenCalled();
+    } finally {
+      diagWarnSpy.mockRestore();
+    }
+  });
+
+  it('does not start any signal when one has neither an export URL nor processors', async () => {
+    // Arrange
+    const setTracerProviderSpy = vi.spyOn(trace, 'setGlobalTracerProvider');
+
+    try {
+      // Act
+      browserSdk = startBrowserSdk({
+        batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
+        logs: {},
+        traces: { exportConfig: { url: TRACES_URL } },
+      });
+      trace.getTracer('traces-sdk-test').startSpan('test').end();
+      await new Promise((r) => setTimeout(r, SCHEDULE_DELAY + 5));
+
+      // Assert
+      expect(browserSdk.invalidConfig).toStrictEqual(true);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      // Traces never started, so a corrected start can still set the globals
+      expect(setTracerProviderSpy).not.toHaveBeenCalled();
+      expect(diagErrorSpy.mock.calls.map((args) => args[0])).toEqual([
+        expect.stringMatching(/No export URL or processors .* Logs SDK/),
+      ]);
+    } finally {
+      setTracerProviderSpy.mockRestore();
+    }
+  });
+
+  it('starts a signal without an export URL or processors when DEBUG adds the console exporter', () => {
+    // Act
+    browserSdk = startBrowserSdk({
+      logLevel: 'DEBUG',
+      logs: {},
+      traces: { exportConfig: { url: TRACES_URL } },
+    });
+
+    // Assert
+    expect(browserSdk.invalidConfig).toBeUndefined();
+    expect(diagErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not start any signal for an empty signal URL', async () => {
+    // Act: an empty value is usually an unset variable
+    browserSdk = startBrowserSdk({
+      batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
+      logs: { exportConfig: { url: '' } },
+      traces: { exportConfig: { url: TRACES_URL } },
+    });
+    trace.getTracer('traces-sdk-test').startSpan('test').end();
+    await new Promise((r) => setTimeout(r, SCHEDULE_DELAY + 5));
+
+    // Assert
+    expect(browserSdk.invalidConfig).toStrictEqual(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not modify the config objects it is given', () => {
+    // Arrange
+    const config = {
+      exportConfig: { headers: { 'x-root': 'root' } },
+      batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
+      logs: { exportConfig: { url: LOGS_URL, headers: { 'x-logs': 'logs' } } },
+      traces: { exportConfig: { url: TRACES_URL } },
+    };
+    const snapshot = structuredClone(config);
+
+    // Act
+    browserSdk = startBrowserSdk(config);
+
+    // Assert
+    expect(config).toStrictEqual(snapshot);
   });
 
   it('should accept exporter confgiration with URL and headers', async () => {
@@ -211,10 +410,8 @@ describe('startBrowserSdk', () => {
         // NOTE: we set a short delay to speed up tests and avoid test timeouts
         scheduledDelayMillis: SCHEDULE_DELAY,
       },
-      exportConfig: {
-        url: 'http://otlp-signal-endpoint:4318',
-        headers: { bar: 'baz' },
-      },
+      exportConfig: { headers: { bar: 'baz' } },
+      ...SIGNAL_EXPORTS,
     });
     logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
     trace.getTracer('traces-sdk-test').startSpan('test').end();
@@ -240,6 +437,7 @@ describe('startBrowserSdk', () => {
 
     // Act
     browserSdk = startBrowserSdk({
+      ...SIGNAL_EXPORTS,
       instrumentations: [instrumentation],
       batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
     });
@@ -264,6 +462,7 @@ describe('startBrowserSdk', () => {
     // Act
     browserSdk = startBrowserSdk({
       enabled: false,
+      ...SIGNAL_EXPORTS,
       instrumentations: [instrumentation],
       batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
     });
@@ -293,6 +492,7 @@ describe('startBrowserSdk', () => {
     // Arrange
     const instrumentation = createFakeInstrumentation();
     browserSdk = startBrowserSdk({
+      ...SIGNAL_EXPORTS,
       instrumentations: [instrumentation],
       batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
     });
@@ -312,6 +512,7 @@ describe('startBrowserSdk', () => {
     // Arrange
     const instrumentation = createFakeInstrumentation();
     const sdk = startBrowserSdk({
+      ...SIGNAL_EXPORTS,
       instrumentations: [instrumentation],
       batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
     });
@@ -340,6 +541,7 @@ describe('startBrowserSdk', () => {
 
     // Act
     const sdk = startBrowserSdk({
+      ...SIGNAL_EXPORTS,
       instrumentations: [failing, healthy],
       batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
     });
@@ -387,6 +589,7 @@ describe('startBrowserSdk', () => {
 
     // Act
     browserSdk = startBrowserSdk({
+      ...SIGNAL_EXPORTS,
       instrumentations,
       batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
     });
@@ -420,6 +623,7 @@ describe('startBrowserSdk', () => {
     try {
       // Act
       browserSdk = startBrowserSdk({
+        ...SIGNAL_EXPORTS,
         setGlobals: false,
         instrumentations: [instrumentation],
         batchProcessorConfig: { scheduledDelayMillis: SCHEDULE_DELAY },
@@ -451,9 +655,7 @@ describe('startBrowserSdk', () => {
 
     // Act
     browserSdk = startBrowserSdk({
-      exportConfig: {
-        url: 'this_is_not_an_URL',
-      },
+      logs: { exportConfig: { url: 'this_is_not_an_URL' } },
       instrumentations: [instrumentation],
     });
     await browserSdk.shutdown();
@@ -461,6 +663,177 @@ describe('startBrowserSdk', () => {
     // Assert
     expect(instrumentation.enable).not.toHaveBeenCalled();
     expect(instrumentation.disable).not.toHaveBeenCalled();
+  });
+
+  it('runs detectors once and shares the resource with logs and traces', async () => {
+    // Arrange
+    const detector = {
+      detect: vi.fn(() => ({
+        attributes: { 'browser.language': 'en-US', 'browser.mobile': false },
+      })),
+    };
+    const logExporter = new InMemoryLogRecordExporter();
+    const spanExporter = new InMemorySpanExporter();
+    const logProcessor = new SimpleLogRecordProcessor({
+      exporter: logExporter,
+    });
+    const spanProcessor = new SimpleSpanProcessor({ exporter: spanExporter });
+
+    // Act
+    browserSdk = startBrowserSdk({
+      resourceDetectors: [detector],
+      logs: { processors: [logProcessor] },
+      traces: { processors: [spanProcessor] },
+    });
+    logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
+    trace.getTracer('traces-sdk-test').startSpan('test').end();
+    await Promise.all([logProcessor.forceFlush(), spanProcessor.forceFlush()]);
+
+    // Assert
+    expect(detector.detect).toHaveBeenCalledOnce();
+    expect(logExporter.getFinishedLogRecords()).toHaveLength(1);
+    expect(spanExporter.getFinishedSpans()).toHaveLength(1);
+    expect(logExporter.getFinishedLogRecords()[0]?.resource).toBe(
+      browserSdk.resource,
+    );
+    expect(spanExporter.getFinishedSpans()[0]?.resource).toBe(
+      browserSdk.resource,
+    );
+    expect(browserSdk.resource?.attributes).toMatchObject({
+      'browser.language': 'en-US',
+      'browser.mobile': false,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(diagErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it('exports immediate logs and spans after pending resource attributes resolve', async () => {
+    // Arrange
+    let resolveDetected: ((value: string) => void) | undefined;
+    const detected = new Promise<string>((resolve) => {
+      resolveDetected = resolve;
+    });
+    const detector = {
+      detect: vi.fn(() => ({
+        attributes: {
+          'browser.platform': detected,
+          'service.name': detected,
+          'service.version': detected,
+        },
+      })),
+    };
+
+    // Act
+    browserSdk = startBrowserSdk({
+      ...SIGNAL_EXPORTS,
+      resourceDetectors: [detector],
+      resourceAttributes: { 'service.name': 'my-service' },
+      serviceVersion: '1.0.0',
+    });
+    logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
+    trace.getTracer('traces-sdk-test').startSpan('test').end();
+
+    try {
+      // Assert
+      expect(browserSdk.resource?.asyncAttributesPending).toBe(true);
+
+      // Act
+      const shutdown = browserSdk.shutdown();
+      await Promise.resolve();
+
+      // Assert
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Act
+      resolveDetected?.('detected-value');
+      await shutdown;
+    } finally {
+      resolveDetected?.('detected-value');
+    }
+
+    // Assert
+    expect(detector.detect).toHaveBeenCalledOnce();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    for (const args of fetchSpy.mock.calls) {
+      expect(resourceAttributesFromBody(args[1]?.body)).toMatchObject({
+        'browser.platform': 'detected-value',
+        'service.name': 'my-service',
+        'service.version': '1.0.0',
+      });
+    }
+    expect(diagErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it('shares a pre-built resource between standalone logs and traces', async () => {
+    // Arrange
+    const detector = {
+      detect: vi.fn(() => ({ attributes: { 'browser.language': 'en-US' } })),
+    };
+    const resource = defaultResource().merge(
+      detectResources({ detectors: [detector] }),
+    );
+    const logExporter = new InMemoryLogRecordExporter();
+    const spanExporter = new InMemorySpanExporter();
+    const logProcessor = new SimpleLogRecordProcessor({
+      exporter: logExporter,
+    });
+    const spanProcessor = new SimpleSpanProcessor({ exporter: spanExporter });
+    const logsSdk = startLogsSdk({
+      resource,
+      setGlobals: false,
+      processors: [logProcessor],
+    });
+    const tracesSdk = startTracesSdk({
+      resource,
+      setGlobals: false,
+      processors: [spanProcessor],
+    });
+    // @ts-expect-error a pre-built resource cannot be combined with serviceName
+    const invalidConfig: TracesConfig = {
+      resource,
+      serviceName: 'my-app',
+    };
+    expect(invalidConfig.resource).toBe(resource);
+
+    try {
+      // Act
+      logsSdk.loggerProvider
+        ?.getLogger('logs-sdk-test')
+        .emit({ eventName: 'test' });
+      tracesSdk.tracerProvider
+        ?.getTracer('traces-sdk-test')
+        .startSpan('test')
+        .end();
+      await Promise.all([
+        logProcessor.forceFlush(),
+        spanProcessor.forceFlush(),
+      ]);
+
+      // Assert
+      expect(detector.detect).toHaveBeenCalledOnce();
+      expect(logsSdk.resource).toBe(resource);
+      expect(tracesSdk.resource).toBe(resource);
+      expect(logExporter.getFinishedLogRecords()).toHaveLength(1);
+      expect(spanExporter.getFinishedSpans()).toHaveLength(1);
+      expect(logExporter.getFinishedLogRecords()[0]?.resource).toBe(resource);
+      expect(spanExporter.getFinishedSpans()[0]?.resource).toBe(resource);
+      expect(diagErrorSpy).not.toHaveBeenCalled();
+    } finally {
+      await Promise.all([logsSdk.shutdown(), tracesSdk.shutdown()]);
+    }
+  });
+
+  it('does not run resource detectors when configuration is invalid', () => {
+    const detector = { detect: vi.fn() };
+
+    browserSdk = startBrowserSdk({
+      resourceDetectors: [detector],
+      traces: { exportConfig: { url: 'this_is_not_an_URL' } },
+    });
+
+    expect(browserSdk.invalidConfig).toBe(true);
+    expect(browserSdk.resource).toBeUndefined();
+    expect(detector.detect).not.toHaveBeenCalled();
   });
 });
 
@@ -506,7 +879,7 @@ describe('quickStartBrowserSdk', () => {
   it('should forward the export URL and headers to the exporters', async () => {
     // Act
     browserSdk = quickStartBrowserSdk({
-      exportUrl: 'http://otlp-signal-endpoint:4318',
+      exportBaseUrl: 'http://otlp-signal-endpoint:4318',
       exportHeaders: { bar: 'baz' },
     });
     logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
@@ -538,10 +911,54 @@ describe('quickStartBrowserSdk', () => {
     expect(consoleDirSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      'http://localhost:8080/otlp-http',
+      'http://localhost:8080/otlp-http/v1/logs',
+      'http://localhost:8080/otlp-http/v1/traces',
+    ],
+    [
+      'http://localhost:8080/otlp-http/',
+      'http://localhost:8080/otlp-http/v1/logs',
+      'http://localhost:8080/otlp-http/v1/traces',
+    ],
+    [
+      'https://collector.example/otlp?tenant=a',
+      'https://collector.example/otlp/v1/logs?tenant=a',
+      'https://collector.example/otlp/v1/traces?tenant=a',
+    ],
+  ])(
+    'appends the signal paths to the path of %s',
+    async (exportBaseUrl, logsUrl, tracesUrl) => {
+      // Act
+      browserSdk = quickStartBrowserSdk({ exportBaseUrl });
+      logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
+      trace.getTracer('traces-sdk-test').startSpan('test').end();
+      await browserSdk.shutdown();
+
+      // Assert
+      expect(fetchSpy.mock.calls.map((args) => args[0]).sort()).toEqual([
+        logsUrl,
+        tracesUrl,
+      ]);
+    },
+  );
+
+  it('does not start with the replaced exportUrl option', () => {
+    // Act
+    browserSdk = quickStartBrowserSdk({
+      // @ts-expect-error `exportUrl` is replaced by `exportBaseUrl`
+      exportUrl: 'http://otlp-signal-endpoint:4318',
+    });
+
+    // Assert
+    expect(browserSdk.invalidConfig).toBe(true);
+  });
+
   it('should propagate service name and version as resource attributes', async () => {
     // Act
     browserSdk = quickStartBrowserSdk({
-      exportUrl: 'http://otlp-signal-endpoint:4318',
+      exportBaseUrl: 'http://otlp-signal-endpoint:4318',
       serviceName: 'my-service',
       serviceVersion: '1.2.3',
     });
@@ -558,10 +975,24 @@ describe('quickStartBrowserSdk', () => {
     });
   });
 
+  it('passes resource detectors to the root SDK', () => {
+    const detector = {
+      detect: vi.fn(() => ({ attributes: { 'browser.language': 'en-US' } })),
+    };
+
+    browserSdk = quickStartBrowserSdk({
+      exportBaseUrl: 'http://otlp-signal-endpoint:4318',
+      resourceDetectors: [detector],
+    });
+
+    expect(detector.detect).toHaveBeenCalledOnce();
+    expect(browserSdk.resource?.attributes['browser.language']).toBe('en-US');
+  });
+
   it('should add console processors and export via OTLP when logLevel is DEBUG', async () => {
     // Act
     browserSdk = quickStartBrowserSdk({
-      exportUrl: 'http://otlp-signal-endpoint:4318',
+      exportBaseUrl: 'http://otlp-signal-endpoint:4318',
       exportHeaders: { 'x-test-header': 'test-value' },
       logLevel: 'DEBUG',
     });
@@ -600,7 +1031,7 @@ describe('quickStartBrowserSdk', () => {
   it('should add console processors for log levels above DEBUG', async () => {
     // Act: `VERBOSE` is louder than `DEBUG`, so it must not print less
     browserSdk = quickStartBrowserSdk({
-      exportUrl: 'http://otlp-signal-endpoint:4318',
+      exportBaseUrl: 'http://otlp-signal-endpoint:4318',
       logLevel: 'VERBOSE',
     });
     logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
@@ -613,8 +1044,8 @@ describe('quickStartBrowserSdk', () => {
   });
 
   it('should not fall back to the default endpoint for an empty export URL', async () => {
-    // Act: `exportUrl` is required, so an empty value is an unset variable
-    browserSdk = quickStartBrowserSdk({ exportUrl: '' });
+    // Act: `exportBaseUrl` is required, so an empty value is an unset variable
+    browserSdk = quickStartBrowserSdk({ exportBaseUrl: '' });
     logs.getLogger('logs-sdk-test').emit({ eventName: 'test' });
     await browserSdk.shutdown();
 
@@ -629,7 +1060,7 @@ describe('quickStartBrowserSdk', () => {
 
     // Act
     browserSdk = quickStartBrowserSdk({
-      exportUrl: 'http://otlp-signal-endpoint:4318',
+      exportBaseUrl: 'http://otlp-signal-endpoint:4318',
       enabled: false,
       instrumentations: [instrumentation],
     });
@@ -648,7 +1079,7 @@ describe('quickStartBrowserSdk', () => {
     diagErrorSpy.mockClear();
 
     browserSdk = quickStartBrowserSdk({
-      exportUrl: 'not_a_valid_url',
+      exportBaseUrl: 'not_a_valid_url',
       logLevel: 'DEBUG',
     });
 

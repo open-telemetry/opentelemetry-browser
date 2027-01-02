@@ -8,12 +8,7 @@
 // wrapping `fetch` differs between the two pages.
 
 export type ScenarioKey =
-  | 'success'
-  | 'serverError'
-  | 'networkError'
-  | 'abort'
-  | 'timeout'
-  | 'noBody';
+  'success' | 'serverError' | 'networkError' | 'abort' | 'timeout' | 'noBody';
 
 export interface FetchMigrationHarness {
   runScenario: typeof runScenario;

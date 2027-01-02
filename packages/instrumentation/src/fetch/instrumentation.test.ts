@@ -19,6 +19,7 @@ import type {
 import {
   ATTR_ERROR_TYPE,
   ATTR_HTTP_REQUEST_METHOD,
+  ATTR_HTTP_REQUEST_METHOD_ORIGINAL,
   ATTR_HTTP_RESPONSE_STATUS_CODE,
   ATTR_SERVER_ADDRESS,
   ATTR_SERVER_PORT,
@@ -47,7 +48,11 @@ import {
 } from '#utils/test';
 import { FetchInstrumentation } from './instrumentation.ts';
 import { ATTR_HTTP_REQUEST_BODY_SIZE } from './semconv.ts';
-import type { FetchInstrumentationConfig } from './types.ts';
+import type {
+  FetchCustomAttributeFunction,
+  FetchError,
+  FetchInstrumentationConfig,
+} from './types.ts';
 
 const VITEST_SERVER_URL = new URL(location.href);
 const VITEST_SERVER_NAME = VITEST_SERVER_URL.hostname;
@@ -62,8 +67,7 @@ export const handlers = [
   http.post('/api/post', () => {
     return HttpResponse.json({ ok: true });
   }),
-  // MSW does nt have a specific handler for query
-  http.all('/api/query', () => {
+  http.all('/api/method', () => {
     return HttpResponse.json({ ok: true });
   }),
   http.get('/api/error', () => {
@@ -506,6 +510,9 @@ describe('FetchInstrumentation', () => {
       expect(span.name).toBe('GET');
       expect(span.kind).toEqual(SpanKind.CLIENT);
       expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toEqual('GET');
+      expect(
+        span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL],
+      ).toBeUndefined();
       expect(span.attributes[ATTR_URL_FULL]).toEqual(url);
       expect(span.attributes[ATTR_SERVER_ADDRESS]).toEqual(VITEST_SERVER_NAME);
       expect(span.attributes[ATTR_SERVER_PORT]).toEqual(VITEST_SERVER_PORT);
@@ -528,6 +535,7 @@ describe('FetchInstrumentation', () => {
       expect(span.name).toBe('POST');
       expect(span.kind).toEqual(SpanKind.CLIENT);
       expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toEqual('POST');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('post');
       expect(span.attributes[ATTR_URL_FULL]).toEqual(url);
       expect(span.attributes[ATTR_SERVER_ADDRESS]).toEqual(VITEST_SERVER_NAME);
       expect(span.attributes[ATTR_SERVER_PORT]).toEqual(VITEST_SERVER_PORT);
@@ -538,8 +546,67 @@ describe('FetchInstrumentation', () => {
       assertResourceRegistered({ span, url, startTime, endTime });
     });
 
+    it('should name the span HTTP for an unknown method', async () => {
+      const url = getUrlForPath('/api/method');
+      await fetch(url, { method: 'PROPFIND' });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('HTTP');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('_OTHER');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe(
+        'PROPFIND',
+      );
+    });
+
+    it('should normalize lowercase known methods case-insensitively', async () => {
+      const url = getUrlForPath('/api/method');
+      await fetch(url, { method: 'patch' });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('PATCH');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('PATCH');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('patch');
+    });
+
+    it('should use a configured method as the span name', async () => {
+      enableWithConfig({ knownMethods: ['PROPFIND'] });
+      const url = getUrlForPath('/api/method');
+      await fetch(url, { method: 'PROPFIND' });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('PROPFIND');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('PROPFIND');
+      expect(
+        span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL],
+      ).toBeUndefined();
+    });
+
+    it('should match configured knownMethods case-insensitively', async () => {
+      enableWithConfig({ knownMethods: ['PROPFIND'] });
+      const url = getUrlForPath('/api/method');
+      await fetch(url, { method: 'propfind' });
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('PROPFIND');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('PROPFIND');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe(
+        'propfind',
+      );
+    });
+
+    it('should record the implicit GET when the known list is empty', async () => {
+      enableWithConfig({ knownMethods: [] });
+      const url = getUrlForPath('/api/get');
+      await fetch(url);
+
+      const span = await waitForSpan(url);
+      expect(span.name).toBe('HTTP');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD]).toBe('_OTHER');
+      expect(span.attributes[ATTR_HTTP_REQUEST_METHOD_ORIGINAL]).toBe('GET');
+    });
+
     it('should create spans for QUERY requests', async () => {
-      const url = getUrlForPath('/api/query');
+      const url = getUrlForPath('/api/method');
       const startTime = performance.now();
       await fetch(url, { method: 'QUERY' }).then((r) => r.json());
 
@@ -934,6 +1001,32 @@ describe('FetchInstrumentation', () => {
             'hello=world'.length,
           );
         });
+
+        it('should measure the body size with a Request and an init object', async () => {
+          const body = 'body_content';
+          const url = getUrlForPath('/api/post');
+          await fetch(new Request(url, { method: 'post', body }), {}).then(
+            (r) => r.json(),
+          );
+
+          const span = await waitForSpan(url);
+          expect(span.attributes[ATTR_HTTP_REQUEST_BODY_SIZE]).toEqual(
+            body.length,
+          );
+        });
+
+        it('should measure the body size of the init object when it overrides the Request body', async () => {
+          const body = 'body_content';
+          const url = getUrlForPath('/api/post');
+          await fetch(new Request(url, { method: 'post', body: 'request' }), {
+            body,
+          }).then((r) => r.json());
+
+          const span = await waitForSpan(url);
+          expect(span.attributes[ATTR_HTTP_REQUEST_BODY_SIZE]).toEqual(
+            body.length,
+          );
+        });
       });
     });
 
@@ -986,6 +1079,43 @@ describe('FetchInstrumentation', () => {
 
         // Context has been registered for the resource
         assertResourceRegistered({ span, url, startTime, endTime });
+      });
+
+      it('should run after the instrumentation sets the status code, status and error type', async () => {
+        enableWithConfig({
+          applyCustomAttributesOnSpan: (span) => {
+            span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, 299);
+            span.setAttribute(ATTR_ERROR_TYPE, 'custom');
+            span.setStatus({ code: SpanStatusCode.ERROR, message: 'custom' });
+          },
+        });
+        const url = getUrlForPath('/api/error');
+        await fetch(url);
+
+        // Span is exported
+        const span = await waitForSpan(url);
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toEqual(299);
+        expect(span.status).toEqual({
+          code: SpanStatusCode.ERROR,
+          message: 'custom',
+        });
+        expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('custom');
+      });
+
+      it('should run after the instrumentation sets the error type for network errors', async () => {
+        enableWithConfig({
+          applyCustomAttributesOnSpan: (span) => {
+            span.setAttribute(ATTR_ERROR_TYPE, 'custom');
+          },
+        });
+        const url = getUrlForPath('/api/network-error');
+        await expect(fetch(url)).rejects.toThrow();
+
+        // Span is exported
+        const span = await waitForSpan(url);
+        expect(span.attributes[ATTR_HTTP_RESPONSE_STATUS_CODE]).toBeUndefined();
+        expect(span.status.code).toEqual(SpanStatusCode.ERROR);
+        expect(span.attributes[ATTR_ERROR_TYPE]).toEqual('custom');
       });
 
       it('should be able to acces to Request and Response', async () => {
@@ -1042,6 +1172,64 @@ describe('FetchInstrumentation', () => {
         expect(span.attributes['req.header.foo']).toEqual('bar');
         expect(span.attributes['res.header.ctype']).toEqual('application/json');
         expect(span.attributes['res.body.used']).toEqual(false);
+      });
+
+      it('should pass the response status and the stream error as cause when the body stream fails mid-read', async () => {
+        const streamError = new Error('stream broke');
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('partial'));
+            setTimeout(() => controller.error(streamError), 10);
+          },
+        });
+        globalThis.fetch = vi
+          .fn<typeof fetch>()
+          .mockResolvedValue(new Response(stream, { status: 200 }));
+        onTestFinished(() => {
+          globalThis.fetch = originalFetchFunction;
+        });
+        const applyCustomAttributesOnSpan =
+          vi.fn<FetchCustomAttributeFunction>();
+        enableWithConfig({ applyCustomAttributesOnSpan });
+        const url = getUrlForPath('/stubbed-broken-stream');
+        const response = await fetch(url);
+        // Chromium rejects `text()` with its own TypeError, not the stream error.
+        await expect(response.text()).rejects.toThrow();
+
+        // Span is exported
+        await waitForSpan(url);
+        expect(applyCustomAttributesOnSpan).toHaveBeenCalledOnce();
+        const result = applyCustomAttributesOnSpan.mock.calls[0]?.[2] as
+          | FetchError
+          | undefined;
+        expect(result?.status).toBe(response.status);
+        expect(result?.cause).toBe(streamError);
+      });
+
+      it('should pass the rejection value itself when fetch rejects', async () => {
+        const networkError = new TypeError('Failed to fetch', {
+          cause: new Error('connection reset'),
+        });
+        const networkErrorCause = networkError.cause;
+        globalThis.fetch = vi
+          .fn<typeof fetch>()
+          .mockRejectedValue(networkError);
+        onTestFinished(() => {
+          globalThis.fetch = originalFetchFunction;
+        });
+        const applyCustomAttributesOnSpan =
+          vi.fn<FetchCustomAttributeFunction>();
+        enableWithConfig({ applyCustomAttributesOnSpan });
+        const url = getUrlForPath('/stubbed-network-error');
+        await expect(fetch(url)).rejects.toBe(networkError);
+
+        // Span is exported
+        await waitForSpan(url);
+        expect(applyCustomAttributesOnSpan).toHaveBeenCalledOnce();
+        expect(applyCustomAttributesOnSpan.mock.calls[0]?.[2]).toBe(
+          networkError,
+        );
+        expect(networkError.cause).toBe(networkErrorCause);
       });
 
       // https://github.com/open-telemetry/opentelemetry-js/pull/5281

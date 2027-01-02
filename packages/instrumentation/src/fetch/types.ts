@@ -24,13 +24,20 @@ export interface FetchResponse {
 }
 
 /**
- * Interface used to provide information to finish span on fetch error
+ * Interface used to provide information to finish span on fetch error.
+ * When `fetch()` itself rejects, `applyCustomAttributesOnSpan` receives the
+ * rejection value rather than an object built by the instrumentation.
  */
 export interface FetchError {
   status?: number;
   message: string;
   /** The error's exception type (e.g. `TypeError`, `AbortError`), if available. */
   name?: string;
+  /**
+   * The original rejection value, following `Error.cause` semantics: the error
+   * that caused this one. Set when reading the response body fails.
+   */
+  cause?: unknown;
 }
 
 export type FetchCustomAttributeFunction = (
@@ -57,6 +64,11 @@ export interface FetchInstrumentationConfig {
   applyCustomAttributesOnSpan?: FetchCustomAttributeFunction;
   /** Function for adding custom attributes or headers before the request is handled */
   requestHook?: FetchRequestHookFunction;
+  /**
+   * Replaces the default known HTTP methods. Matched case-insensitively; the
+   * matching entry is recorded, so use uppercase.
+   */
+  knownMethods?: readonly string[];
   /** Measure outgoing request size */
   measureRequestSize?: boolean;
   /** Custom function to sanitize URLs before adding to log records. */
