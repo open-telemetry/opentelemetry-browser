@@ -157,4 +157,66 @@ describe('ErrorsInstrumentation', () => {
       { timeout: 2000 },
     );
   });
+
+  it('emits code location attributes populated by the browser for a real uncaught error', async () => {
+    result = testSdkSetup([new ErrorsInstrumentation()]);
+
+    let browserLocation:
+      | { filename: string; lineno: number; colno: number }
+      | undefined;
+    const suppress = (e: ErrorEvent) => {
+      browserLocation = {
+        filename: e.filename,
+        lineno: e.lineno,
+        colno: e.colno,
+      };
+      e.preventDefault();
+    };
+    window.addEventListener('error', suppress, { capture: true });
+
+    try {
+      setTimeout(() => {
+        throw new Error('Real uncaught error');
+      }, 0);
+
+      await vi.waitFor(
+        () => {
+          expect(browserLocation).toBeDefined();
+          expect(browserLocation?.filename).toContain(
+            'instrumentation.test.ts',
+          );
+          expect(browserLocation?.lineno).toBeGreaterThan(0);
+          expect(browserLocation?.colno).toBeGreaterThan(0);
+
+          const logs = collector.getLogs();
+          expect(logs).toHaveLength(1);
+          const log = logs[0];
+          expect(log).toBeDefined();
+          if (!log || !browserLocation) {
+            throw new Error('Log record is undefined');
+          }
+
+          const attr = (key: string) =>
+            log.attributes.find((a) => a.key === key)?.value;
+
+          expect(attr('exception.type')).toEqual({ stringValue: 'Error' });
+          expect(attr('exception.message')).toEqual({
+            stringValue: 'Real uncaught error',
+          });
+          expect(attr('code.file.path')).toEqual({
+            stringValue: browserLocation.filename,
+          });
+          expect(attr('code.line.number')).toEqual({
+            intValue: browserLocation.lineno,
+          });
+          expect(attr('code.column.number')).toEqual({
+            intValue: browserLocation.colno,
+          });
+        },
+        { timeout: 2000 },
+      );
+    } finally {
+      window.removeEventListener('error', suppress, { capture: true });
+    }
+  });
 });
