@@ -171,6 +171,9 @@ records. Review those log records and their processing separately.
 
 ### Fetch outcomes
 
+See the [fetch emitted-data table](./migration-data/fetch.md) for every built-in
+key, removed timing events, and their log replacements.
+
 The [fetch migration tests][fetch-parity] exercise both implementations in
 separate iframes. They compare span name, kind, `http.request.method`,
 `url.full`, `server.address`, and `server.port` for six scenarios. For received
@@ -203,6 +206,9 @@ The new fetch scope is `@opentelemetry/browser-instrumentation/fetch`; its
 version is the `browser-instrumentation` package version.
 
 ### XHR outcomes and timing
+
+See the [XHR emitted-data table](./migration-data/xhr.md) for key and signal
+changes.
 
 There is no legacy/new XHR parity harness yet. The comparison below comes from
 the [legacy XHR source at 0.300.0][legacy-xhr] and the new
@@ -248,6 +254,9 @@ or use the combined [Browser SDK setup](#sdk-setup).
 
 ### Navigation and exceptions
 
+See the [navigation emitted-data table](./migration-data/navigation.md) for key
+and signal changes.
+
 Rename `BrowserNavigationInstrumentation` to `NavigationInstrumentation` and
 change its import to the navigation subpath in the mapping table. The
 `applyCustomLogRecordData`, `sanitizeUrl`, and `useNavigationApiIfAvailable`
@@ -261,6 +270,9 @@ The legacy navigation package also exported `defaultSanitizeUrl`. That helper is
 not a public export of the current Browser instrumentation package. Supply an
 application sanitizer through `sanitizeUrl` instead of copying the helper
 import.
+
+See the [exception emitted-data table](./migration-data/exceptions.md) for key
+and log envelope changes.
 
 Rename `ExceptionInstrumentation` to `ErrorsInstrumentation` and change its
 import to the errors subpath. It still records uncaught errors and unhandled
@@ -277,6 +289,10 @@ import. The new scopes are `@opentelemetry/browser-instrumentation/navigation`
 and `@opentelemetry/browser-instrumentation/errors`.
 
 ### User interactions
+
+See the
+[user-interaction emitted-data table](./migration-data/user-interaction.md) for
+key and signal changes.
 
 The old `UserInteractionInstrumentation` creates spans and accepts arbitrary DOM
 `eventNames` plus `shouldPreventSpanCreation`. The new
