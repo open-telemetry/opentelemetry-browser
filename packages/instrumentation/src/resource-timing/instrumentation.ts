@@ -152,6 +152,12 @@ export class ResourceTimingInstrumentation extends InstrumentationBase<ResourceT
           continue;
         }
 
+        // Reporting an export request would schedule another export, so an
+        // idle page would keep exporting forever.
+        if (this.exportUrls.includes(entry.name)) {
+          continue;
+        }
+
         if (this._pendingEntries.length >= maxQueueSize) {
           this._flush();
         }

@@ -68,6 +68,10 @@ class Probe extends InstrumentationBase {
     return this.propagator;
   }
 
+  public exposedExportUrls(): readonly string[] {
+    return this.exportUrls;
+  }
+
   protected override _init(): void {
     this.initCount += 1;
     if (this.initError !== undefined) {
@@ -300,6 +304,34 @@ describe('InstrumentationBase', () => {
       probe.enable();
 
       expect(probe.exposedPropagator()).toBe(propagation);
+    });
+
+    it('exportUrls defaults to none', () => {
+      const probe = new Probe();
+
+      probe.enable();
+
+      expect(probe.exposedExportUrls()).toEqual([]);
+    });
+
+    it('keeps the exportUrls passed to the first enable(), even if the array changes later', () => {
+      const exportUrls = ['https://collector.example/v1/logs'];
+      const probe = new Probe();
+
+      probe.enable({ exportUrls });
+      exportUrls.push('https://collector.example/v1/traces');
+
+      expect(probe.exposedExportUrls()).toEqual([
+        'https://collector.example/v1/logs',
+      ]);
+    });
+
+    it('exportUrls before the first enable() throws', () => {
+      const probe = new Probe();
+
+      expect(() => probe.exposedExportUrls()).toThrow(
+        /not available until enable\(\) succeeds/,
+      );
     });
   });
 

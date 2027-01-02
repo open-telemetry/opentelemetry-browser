@@ -47,6 +47,10 @@ export interface ResourceTimingInstrumentationConfig {
    * matching (e.g. `[/\/v1\/traces$/, /\/v1\/logs$/]`).
    * Avoid RegExps with the `y` flag — its stateful `lastIndex` causes
    * alternating match results across repeated calls.
+   *
+   * Requests to the export URLs the SDK passes in `InstrumentationDeps` are
+   * always skipped. Add the URLs of exporters the SDK does not create, such as
+   * one in a custom processor, here.
    */
   ignoreUrls?: (string | RegExp)[];
 }
